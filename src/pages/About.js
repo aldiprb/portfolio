@@ -24,7 +24,7 @@ const IdCard3D = () => {
     try {
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-      camera.position.set(0, 0.25, 9.4);
+      camera.position.set(0, 0.5, 9.4);
 
       renderer = new THREE.WebGLRenderer({
         alpha: true,
@@ -62,7 +62,6 @@ const IdCard3D = () => {
       // Pivot rig diletakkan di bagian atas agar ayunan berporos dari navbar
       const rig = new THREE.Group();
       rig.position.y = 3.55;
-      rig.scale.set(1.15, 1.15, 1.15);
       scene.add(rig);
 
       // Main card body (posisi relatif terhadap titik gantung di atas)
