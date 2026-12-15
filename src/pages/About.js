@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import './About.css';
 
@@ -31,20 +30,43 @@ const About = () => {
     <section id="about" className="section">
       <div className="about-container">
         <div className="about-content">
-          {/* Profile Image */}
+          {/* Profile - ID Card Lanyard */}
           <div className="profile-section">
-            <div className="profile-image">
-              <img
-                src={process.env.PUBLIC_URL + '/pfp.jpg'}
-                alt="Aldi Beneditc Purba"
-                loading="lazy"
-              />
-            </div>
+            <div className="lanyard">
+              {/* Tali */}
+              <div className="lanyard-strap">
+                <span className="strap-text">
+                  ALDI • DESIGNER • ALDI • DESIGNER • ALDI • DESIGNER
+                </span>
+              </div>
 
-            <div className="decorative-circles">
-              <div className="circle circle-1"></div>
-              <div className="circle circle-2"></div>
-              <div className="circle circle-3"></div>
+              {/* Pengait */}
+              <div className="lanyard-clip"></div>
+
+              {/* Kartu */}
+              <div className="id-card">
+                <div className="id-card-hole"></div>
+
+                <div className="id-card-header">
+                  <span>CREATIVE ID</span>
+                </div>
+
+                <div className="id-card-photo">
+                  <img
+                    src={process.env.PUBLIC_URL + '/pfp.jpg'}
+                    alt="Aldi Beneditc Purba"
+                    loading="lazy"
+                  />
+                </div>
+
+                <div className="id-card-body">
+                  <h3>ALDI BENEDITC PURBA</h3>
+                  <p>Character Designer</p>
+                  <span className="id-number">ID: 2026-ABP-001</span>
+                </div>
+
+                <div className="id-card-barcode"></div>
+              </div>
             </div>
           </div>
 
