@@ -1,156 +1,199 @@
-// src/components/Experience.js
-import React, { useState, useEffect } from 'react';
+
+import React, { useState } from 'react';
 import './Experience.css';
 
 const Experience = () => {
   const [openItems, setOpenItems] = useState({});
-  const [, setIsMobile] = useState(window.innerWidth <= 768);
 
-  // Handle window resize for responsive behavior
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth <= 768);
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
+  // Open or close an experience card
   const toggleItem = (category, index) => {
     const key = `${category}-${index}`;
-    setOpenItems(prev => ({
+
+    setOpenItems((prev) => ({
       ...prev,
-      [key]: !prev[key]
+      [key]: !prev[key],
     }));
   };
 
+  // WORK EXPERIENCE
   const workExperiences = [
     {
-      title: "Graphic Designer",
-      duration: "Dec 2022 - Dec 2023",
-      organization: "Mari Pro Photo Studio",
-      description: "I specialize in creating innovative design concepts tailored to client needs, encompassing everything from photo albums and invitations to promotional materials and cohesive studio branding. My expertise extends to enhancing and editing high-quality photos using industry-standard software like Adobe Photoshop and Lightroom, as well as developing engaging graphic materials for social media, websites, and digital marketing campaigns. I excel at collaborating closely with photographers, videographers, and the creative team to ensure all designs seamlessly align with the studio's overarching vision, consistently delivering top-quality work within specified deadlines. Furthermore, I am committed to staying abreast of the latest design trends, ensuring a continuous influx of fresh and relevant ideas.",
+      title: 'Software Developer Intern',
+      duration: 'Jul 2026 - Present',
+      organization: 'Kantor Wilayah Telkom 1',
+      description:
+        'As a Software Developer Intern at Kantor Wilayah Telkom 1, I contribute to developing digital solutions to support the operational needs of the SSGS unit. During my internship, I developed a Telegram bot using JavaScript to support unit operations, built a statistical dashboard website to visualize data from the database developed during the internship, and created a program to automate invoice generation. These projects provide practical experience in software development, database integration, and process automation to improve operational efficiency.',
       responsibilities: [
-        "Designed marketing materials and promotional content",
-        "Created photo editing and retouching work",
-        "Collaborated with photographers on visual concepts",
-        "Maintained brand consistency across all designs"
-      ]
+        'Developed a Telegram bot using JavaScript to support SSGS unit operations.',
+        'Built a statistical dashboard website to display and monitor data from the SSGS database.',
+        'Developed a program to automate invoice generation.',
+        'Supported the development and maintenance of digital systems based on operational requirements.',
+      ],
     },
     {
-      title: "Kitchen Staff",
-      duration: "Aug 2022 - Dec 2022",
-      organization: "Mie Gacoan",
-      description: "As a Kitchen Staff at Mie Gacoan, my responsibility is to prepare and cook various menu items, such as frying cheese prawns and rambutan prawns, steaming dim sum, and cooking noodles according to the given recipes and standards. I am also responsible for maintaining cleanliness in the workspace, ensuring proper management of food ingredients, and adhering to health and safety procedures. In this role, I collaborate with the team to ensure smooth kitchen operations while remaining flexible to handle work pressure and a shift-based schedule.",
+      title: 'IT Support Intern',
+      duration: 'Jan 2026 - Feb 2026',
+      organization:
+        'Regional Revenue Agency of North Sumatra Province (Bapenda Prov. Sumut)',
+      description:
+        'As an IT Support Intern at the Regional Revenue Agency of North Sumatra Province (Badan Pendapatan Daerah Provinsi Sumatera Utara), I assisted with daily information technology operations to support administrative and operational activities. My responsibilities included providing technical assistance, helping maintain hardware and software, and troubleshooting basic technical problems. This experience strengthened my technical problem-solving skills and provided practical exposure to IT support in a government office environment.',
       responsibilities: [
-        "Prepared ingredients and cooking processes",
-        "Maintained kitchen cleanliness and hygiene standards",
-        "Assisted in food presentation and plating",
-        "Supported team coordination during busy periods"
-      ]
+        'Provided technical support for computers, printers, and office IT equipment.',
+        'Assisted in installing, configuring, and maintaining software and operating systems.',
+        'Troubleshot basic hardware, software, and network connectivity issues.',
+        'Helped users resolve technical problems and IT-related inquiries.',
+        'Supported data organization, system documentation, and daily IT operations.',
+        'Collaborated with staff to help ensure reliable technology services.',
+      ],
     },
     {
-      title: "Freelance Illustrator",
-      duration: "May 2021 - Present",
-      organization: "Independent",
-      description: "As a freelance illustrator specializing in character design, my role is to create unique, visually appealing characters tailored to the needs of clients across various industries, including gaming, animation, publishing, and advertising. I collaborate closely with clients to understand their vision, develop sketches, and refine designs that align with their creative direction. This involves mastering various illustration styles, utilizing digital tools like Adobe Photoshop or Procreate, and delivering high-quality work within deadlines. I also ensure open communication to incorporate feedback effectively, maintaining client satisfaction and fostering long-term professional relationships.",
+      title: 'Graphic Designer',
+      duration: 'Dec 2022 - Dec 2023',
+      organization: 'Mari Pro Photo Studio',
+      description:
+        'As a Graphic Designer at Mari Pro Photo Studio, I created design concepts tailored to client needs, including photo albums, invitations, promotional materials, and studio branding. I also edited and retouched photographs using Adobe Photoshop and Lightroom and developed graphic materials for social media and other digital platforms. I collaborated with photographers and the creative team to deliver visual content that aligned with project requirements and deadlines.',
       responsibilities: [
-        "Created custom illustrations for digital and print media",
-        "Developed character designs and concept art",
-        "Worked with clients to understand project requirements",
-        "Delivered high-quality artwork within deadlines"
-      ]
+        'Designed marketing materials and promotional content.',
+        'Edited and retouched photographs.',
+        'Collaborated with photographers on visual concepts.',
+        'Maintained brand consistency across design materials.',
+      ],
     },
-        {
-      title: "IT Support Internship",
-      duration: "Jan 2026 - Feb 2026",
-      organization: "Regional Revenue Agency of North Sumatra Province",
-      description: "I completed an IT Support Internship at the Regional Revenue Agency of North Sumatra Province (Badan Pendapatan Daerah Provinsi Sumatera Utara). During this internship, I assisted in supporting daily IT operations, including hardware and software maintenance, user support, and basic network troubleshooting. This role allowed me to gain hands-on experience in handling technical issues in a government environment while ensuring reliable and efficient IT services to support administrative and operational activities.",
+    {
+      title: 'Kitchen Staff',
+      duration: 'Aug 2022 - Dec 2022',
+      organization: 'Mie Gacoan',
+      description:
+        'As a Kitchen Staff member at Mie Gacoan, I prepared and cooked various menu items, including cheese prawns, rambutan prawns, dim sum, and noodles according to established recipes and standards. I maintained kitchen cleanliness, managed food ingredients properly, and followed health and safety procedures. I also worked closely with the team to maintain smooth kitchen operations during busy periods and shift-based schedules.',
       responsibilities: [
-        "Provided technical support for computers, printers, and office IT equipment",
-        "Assisted in installing, configuring, and maintaining software and operating systems",
-        "Troubleshot basic hardware, software, and network connectivity issues",
-        "Supported users in resolving technical problems and IT-related inquiries",
-        "Helped maintain data organization and system documentation",
-        "Assisted in ensuring the smooth operation of IT infrastructure within the office",
-        "Collaborated with the IT team to support daily operational tasks"
-      ]
-    }
+        'Prepared ingredients and carried out cooking processes.',
+        'Maintained kitchen cleanliness and hygiene standards.',
+        'Assisted with food presentation and plating.',
+        'Supported team coordination during busy periods.',
+      ],
+    },
+    {
+      title: 'Freelance Illustrator',
+      duration: 'May 2021 - Present',
+      organization: 'Independent',
+      description:
+        'As a Freelance Illustrator specializing in character design, I create original illustrations tailored to client needs across different creative projects. My work involves developing concepts, preparing sketches, refining character designs, and incorporating client feedback. I use digital illustration tools to produce visual artwork for various media while maintaining communication with clients and delivering work according to agreed requirements and deadlines.',
+      responsibilities: [
+        'Created custom illustrations for digital and print media.',
+        'Developed character designs and concept art.',
+        'Communicated with clients to understand project requirements.',
+        'Refined artwork based on feedback and creative direction.',
+        'Delivered artwork according to project deadlines.',
+      ],
+    },
   ];
 
+  // ORGANIZATIONAL EXPERIENCE
   const organizationExperiences = [
     {
-      title: "Part of Decoration, Publication, and Documentation (DPD) Division",
-      duration: "Aug 2024 - Aug 2025",
-      organization: "Student Association of Software Engineering Technology Study Program",
-      description: "The Decoration, Publication, and Documentation (DPD) Division of the Student Association for the Software Engineering Technology Study Program at Medan State Polytechnic plays a vital role in supporting various student activities through creativity and visual communication. This division is responsible for creating aesthetic decorations for events, managing publications such as posters, social media content, and other promotional materials to enhance participation, and documenting activities through photos, videos, and reports as archives and promotional tools. With a focus on developing skills in design, communication, and collaboration, this division is essential in strengthening the program's identity, improving event quality, and creating memorable experiences for all participants.",
+      title: 'Treasurer I (General Treasurer)',
+      duration: 'Aug 2025 - Present',
+      organization:
+        'Student Association of Software Engineering Technology Study Program',
+      description:
+        'As Treasurer I (General Treasurer) of the Student Association for the Software Engineering Technology Study Program at Medan State Polytechnic, I am responsible for managing organizational finances, coordinating budget planning, recording transactions, and preparing financial reports. I work with other organizational members to support activity planning, monitor expenditures, and ensure that financial resources are allocated effectively. This role strengthens financial accountability, transparency, and responsible fund management within the student association.',
       responsibilities: [
-        "Designed promotional materials for student events",
-        "Documented organization activities and meetings",
-        "Coordinated decoration for various student programs",
-        "Supported publication of student association materials"
-      ]
+        'Managed organizational budgets, income, and expenditures.',
+        'Maintained accurate financial records and transaction documentation.',
+        'Prepared financial reports to support transparency and accountability.',
+        'Coordinated budget planning and financial requirements for organizational activities.',
+        'Monitored fund allocation to support effective program implementation.',
+      ],
     },
     {
-      title: "Head of Arts and Culture Division",
-      duration: "Feb 2020 - Feb 2021",
+      title:
+        'Part of Decoration, Publication, and Documentation (DPD) Division',
+      duration: 'Aug 2024 - Jul 2025',
+      organization:
+        'Student Association of Software Engineering Technology Study Program',
+      description:
+        'As part of the Decoration, Publication, and Documentation (DPD) Division of the Student Association for the Software Engineering Technology Study Program at Medan State Polytechnic, I contributed to student activities through visual design, event decoration, publication, and documentation. I helped create promotional materials, prepare event decorations, and document organizational activities through photographs and other media. This experience developed my creativity, communication, teamwork, and visual documentation skills.',
+      responsibilities: [
+        'Designed promotional materials for student events.',
+        'Documented organizational activities and meetings.',
+        'Coordinated decorations for various student programs.',
+        'Supported the publication of student association materials.',
+      ],
+    },
+    {
+      title: 'Head of Arts and Culture Division',
+      duration: 'Feb 2020 - Feb 2021',
       organization: "Student Council of Santo Thomas 3 High School",
-      description: "Planners/Committee and participants in Student Council events, take part in the decoration and documentation section",
+      description:
+        'As Head of the Arts and Culture Division in the Student Council at Santo Thomas 3 High School, I participated in planning and organizing student activities, particularly those involving art, event decoration, and documentation. I helped coordinate creative concepts and supported event implementation to create engaging experiences for students.',
       responsibilities: [
-        "Lead the Arts & Culture Division within the Student Council, overseeing its members and activities.",
-        "Conceptualize, plan, and implement decorative elements to enhance Student Council events.",
-        "Manage the documentation process (e.g., photos, videos) for Student Council events for archival or promotional use.",
-        "Actively participate in planning committees and event execution as needed, supporting overall event success beyond decoration and documentation."
-      ]
+        'Led the Arts and Culture Division and coordinated its activities.',
+        'Planned and implemented decorations for student council events.',
+        'Managed photo and video documentation for events.',
+        'Participated in event planning and execution.',
+      ],
     },
     {
-      title: "Head of Arts Extracurricular",
-      duration: "June 2021 - May 2022",
-      organization: "Arts Extracurricular of Santo Thomas 3 High School",
-      description: "As Head of the Arts Extracurricular at Santo Thomas 3 High School, the core responsibility involved leading initiatives to enhance the school's artistic environment and participation. This included spearheading a mural painting project to create a more welcoming atmosphere, actively contributing to the decoration and stage equipment setup for art performance events, and organizing art competitions specifically for significant occasions like the school's Independence Day celebrations.",
+      title: 'Head of Arts Extracurricular',
+      duration: 'Jun 2021 - May 2022',
+      organization: 'Arts Extracurricular of Santo Thomas 3 High School',
+      description:
+        'As Head of the Arts Extracurricular at Santo Thomas 3 High School, I led creative initiatives to improve the school environment and encourage student participation in artistic activities. My work included organizing a mural painting project, helping prepare decorations and stage equipment for art performances, and coordinating art competitions for special occasions such as Independence Day.',
       responsibilities: [
-        "Holding a mural painting event to create a comfortable school impression.",
-        "Taking part in the art performance event process, in decoration and stage equipment.",
-        "Holding an art competition in special events such as Independence Day.",
-      ]
-    }
+        'Organized a mural painting project to improve the school environment.',
+        'Supported event decoration and stage equipment preparation for art performances.',
+        'Organized art competitions for special occasions, including Independence Day.',
+        'Encouraged student participation in creative and artistic activities.',
+      ],
+    },
   ];
 
+  // Reusable experience card
   const renderExperienceItem = (exp, index, category) => {
     const key = `${category}-${index}`;
-    const isOpen = openItems[key];
+    const isOpen = Boolean(openItems[key]);
+    const detailsId = `experience-details-${key}`;
 
     return (
-      <div key={index} className="experience-wrapper">
-        <div 
+      <div key={key} className="experience-wrapper">
+        <div
           className={`experience-card ${isOpen ? 'expanded' : ''}`}
           onClick={() => toggleItem(category, index)}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
+          aria-expanded={isOpen}
+          aria-controls={detailsId}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
               toggleItem(category, index);
             }
           }}
         >
           <div className="experience-header">
             <h4>{exp.title}</h4>
+
             <div className="experience-meta">
               <span className="duration">{exp.duration}</span>
               <span className="organization">{exp.organization}</span>
             </div>
-            <div className="dropdown-arrow">
+
+            <div className="dropdown-arrow" aria-hidden="true">
               {isOpen ? '▲' : '▼'}
             </div>
           </div>
         </div>
-        
-        <div className={`experience-details ${isOpen ? 'show' : ''}`}>
+
+        <div
+          id={detailsId}
+          className={`experience-details ${isOpen ? 'show' : ''}`}
+          aria-hidden={!isOpen}
+        >
           <p className="experience-description">{exp.description}</p>
-          
+
           <div className="responsibilities">
             <h5>Key Responsibilities:</h5>
+
             <ul>
               {exp.responsibilities.map((item, idx) => (
                 <li key={idx}>{item}</li>
@@ -166,20 +209,24 @@ const Experience = () => {
     <section id="experience" className="section">
       <div className="section-container">
         <h2 className="section-title">Experience</h2>
-        
+
+        {/* WORK EXPERIENCE */}
         <div className="experience-section">
           <h3 className="experience-category">WORK</h3>
+
           <div className="experience-container">
-            {workExperiences.map((exp, index) => 
+            {workExperiences.map((exp, index) =>
               renderExperienceItem(exp, index, 'work')
             )}
           </div>
         </div>
 
+        {/* ORGANIZATIONAL EXPERIENCE */}
         <div className="experience-section">
           <h3 className="experience-category">ORGANIZATION</h3>
+
           <div className="experience-container">
-            {organizationExperiences.map((exp, index) => 
+            {organizationExperiences.map((exp, index) =>
               renderExperienceItem(exp, index, 'organization')
             )}
           </div>
