@@ -62,6 +62,7 @@ const IdCard3D = () => {
       // Pivot rig diletakkan di bagian atas agar ayunan berporos dari navbar
       const rig = new THREE.Group();
       rig.position.y = 3.55;
+      rig.scale.set(1.15, 1.15, 1.15);
       scene.add(rig);
 
       // Main card body (posisi relatif terhadap titik gantung di atas)
