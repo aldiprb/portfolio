@@ -24,7 +24,7 @@ const IdCard3D = () => {
     try {
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-      camera.position.set(0, 0.22, 9.1);
+      camera.position.set(0, 0.25, 9.4);
 
       renderer = new THREE.WebGLRenderer({
         alpha: true,
@@ -44,7 +44,7 @@ const IdCard3D = () => {
       );
       mount.appendChild(renderer.domElement);
 
-      // Lighting for a softly illuminated, dimensional plastic card.
+      // Lighting
       scene.add(new THREE.AmbientLight(0xffffff, 1.45));
 
       const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
@@ -59,10 +59,12 @@ const IdCard3D = () => {
       goldLight.position.set(-4, -3, 3);
       scene.add(goldLight);
 
+      // Pivot rig diletakkan di bagian atas agar ayunan berporos dari navbar
       const rig = new THREE.Group();
+      rig.position.y = 3.55;
       scene.add(rig);
 
-      // Main card body: genuinely volumetric geometry with rounded bevels.
+      // Main card body (posisi relatif terhadap titik gantung di atas)
       const cardBody = new THREE.Mesh(
         new RoundedBoxGeometry(2.62, 3.98, 0.2, 7, 0.14),
         new THREE.MeshStandardMaterial({
@@ -71,7 +73,7 @@ const IdCard3D = () => {
           roughness: 0.28,
         })
       );
-      cardBody.position.y = -0.82;
+      cardBody.position.y = -4.65;
       cardBody.castShadow = true;
       cardBody.receiveShadow = true;
       rig.add(cardBody);
@@ -188,7 +190,7 @@ const IdCard3D = () => {
           metalness: 0.02,
         })
       );
-      face.position.set(0, -0.82, 0.108);
+      face.position.set(0, -4.65, 0.108);
       rig.add(face);
 
       // Physical card slot and metal clip.
@@ -196,7 +198,7 @@ const IdCard3D = () => {
         new THREE.TorusGeometry(0.19, 0.045, 12, 36),
         new THREE.MeshStandardMaterial({ color: 0x8682f9, roughness: 0.4 })
       );
-      slot.position.set(0, 1.02, 0.135);
+      slot.position.set(0, -2.81, 0.135);
       rig.add(slot);
 
       const clip = new THREE.Group();
@@ -211,10 +213,10 @@ const IdCard3D = () => {
       const clipBottom = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 10, 28), clipMaterial);
       clipBottom.position.y = -0.34;
       clip.add(clipTop, clipStem, clipBottom);
-      clip.position.set(0, 1.39, 0.03);
+      clip.position.set(0, -2.44, 0.03);
       rig.add(clip);
 
-      // Lanyard strap built as a 3D ribbon, with a subtle gold gradient texture.
+      // Tali lanyard diperpanjang ke atas agar menembus batas atas viewport/navbar
       const strapCanvas = document.createElement('canvas');
       strapCanvas.width = 256;
       strapCanvas.height = 1024;
@@ -239,24 +241,24 @@ const IdCard3D = () => {
       const strapTexture = new THREE.CanvasTexture(strapCanvas);
       strapTexture.colorSpace = THREE.SRGBColorSpace;
       const strap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 1.9, 0.055),
+        new THREE.BoxGeometry(0.42, 3.2, 0.055),
         new THREE.MeshStandardMaterial({
           map: strapTexture,
           metalness: 0.18,
           roughness: 0.38,
         })
       );
-      strap.position.set(0, 2.38, -0.02);
+      strap.position.set(0, -0.85, -0.02);
       rig.add(strap);
 
-      // Small side stitching makes the lanyard look less flat.
+      // Jahitan pinggir tali mengikuti panjang tali
       const strapEdgeMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
       [-0.185, 0.185].forEach((edgeX) => {
         const edge = new THREE.Mesh(
-          new THREE.BoxGeometry(0.012, 1.84, 0.012),
+          new THREE.BoxGeometry(0.012, 3.16, 0.012),
           strapEdgeMaterial
         );
-        edge.position.set(edgeX, 2.38, 0.012);
+        edge.position.set(edgeX, -0.85, 0.012);
         rig.add(edge);
       });
 
@@ -266,7 +268,7 @@ const IdCard3D = () => {
         const height = Math.max(mount.clientHeight, 1);
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
-        camera.position.z = width < 360 ? 10.6 : width < 500 ? 10.0 : 9.1;
+        camera.position.z = width < 360 ? 10.8 : width < 500 ? 10.2 : 9.4;
         camera.updateProjectionMatrix();
       };
 
@@ -299,8 +301,8 @@ const IdCard3D = () => {
         if (disposed) return;
         const elapsed = clock.getElapsedTime();
         if (!reducedMotion) {
-          rig.rotation.z = Math.sin(elapsed * 1.15) * 0.035;
-          rig.position.y = Math.sin(elapsed * 1.5) * 0.045;
+          rig.rotation.z = Math.sin(elapsed * 1.15) * 0.03;
+          rig.position.y = 3.55 + Math.sin(elapsed * 1.5) * 0.03;
         }
         rig.rotation.x += (targetX - rig.rotation.x) * 0.045;
         rig.rotation.y += (targetY - rig.rotation.y) * 0.045;
