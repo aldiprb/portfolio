@@ -24,7 +24,7 @@ const IdCard3D = () => {
     try {
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-      camera.position.set(0, 0.42, 11.2);
+      camera.position.set(0, 0.22, 9.1);
 
       renderer = new THREE.WebGLRenderer({
         alpha: true,
@@ -239,24 +239,24 @@ const IdCard3D = () => {
       const strapTexture = new THREE.CanvasTexture(strapCanvas);
       strapTexture.colorSpace = THREE.SRGBColorSpace;
       const strap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.39, 2.55, 0.055),
+        new THREE.BoxGeometry(0.42, 1.9, 0.055),
         new THREE.MeshStandardMaterial({
           map: strapTexture,
           metalness: 0.18,
           roughness: 0.38,
         })
       );
-      strap.position.set(0, 2.72, -0.02);
+      strap.position.set(0, 2.38, -0.02);
       rig.add(strap);
 
       // Small side stitching makes the lanyard look less flat.
       const strapEdgeMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
-      [-0.17, 0.17].forEach((edgeX) => {
+      [-0.185, 0.185].forEach((edgeX) => {
         const edge = new THREE.Mesh(
-          new THREE.BoxGeometry(0.012, 2.48, 0.012),
+          new THREE.BoxGeometry(0.012, 1.84, 0.012),
           strapEdgeMaterial
         );
-        edge.position.set(edgeX, 2.72, 0.012);
+        edge.position.set(edgeX, 2.38, 0.012);
         rig.add(edge);
       });
 
@@ -266,7 +266,7 @@ const IdCard3D = () => {
         const height = Math.max(mount.clientHeight, 1);
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
-        camera.position.z = width < 360 ? 12.4 : width < 500 ? 12 : 11.2;
+        camera.position.z = width < 360 ? 10.6 : width < 500 ? 10.0 : 9.1;
         camera.updateProjectionMatrix();
       };
 
