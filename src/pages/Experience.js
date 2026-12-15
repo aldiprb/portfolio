@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import './Experience.css';
 
@@ -17,6 +16,19 @@ const Experience = () => {
 
   // WORK EXPERIENCE
   const workExperiences = [
+    {
+      title: 'Tech & Robotic Coach',
+      duration: 'Oct 2026 - Present',
+      organization: 'Digikidz Learning Centre',
+      description:
+        'As a Tech & Robotic Coach at Digikidz Learning Centre, I guide students in learning programming concepts, robotics, and digital engineering through interactive project-based learning. In this role, I teach visual programming logic, game development, 3D design, as well as robot assembly and programming using various educational platforms and kits such as Scratch, Construct 3, RPG Maker, Tinkercad, Lego Education (EV3 & Spike), Makerzoid, and Superbot. This experience sharpens my ability to simplify complex technical concepts, structure learning materials, and cultivate computational thinking and problem-solving skills in students.',
+      responsibilities: [
+        'Taught programming fundamentals, computational logic, and game development using Scratch, Construct 3, and RPG Maker.',
+        'Guided students in mechanical assembly and robot programming using Lego Education (EV3 & Spike), Makerzoid, and Superbot, as well as 3D modeling with Tinkercad.',
+        'Prepared weekly lesson goals and regularly evaluated and compiled student progress reports.',
+        'Mentored students in completing creative technology projects and documented learning outcomes for educational publications.',
+      ],
+    },
     {
       title: 'Software Developer Intern',
       duration: 'Jul 2026 - Present',
