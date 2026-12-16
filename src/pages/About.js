@@ -31,10 +31,7 @@ const IdCard3D = () => {
         antialias: true,
         powerPreference: 'high-performance',
       });
-      // HD: render minimal 2x (supersampling di layar 1x), maksimal 3x
-      renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 2), 3));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -51,21 +48,8 @@ const IdCard3D = () => {
       scene.add(new THREE.AmbientLight(0xffffff, 1.45));
 
       const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
-      keyLight.position.set(-2.5, 3, 10);
-      keyLight.target.position.set(0, -0.5, 0);
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(2048, 2048);
-      keyLight.shadow.camera.left = -5;
-      keyLight.shadow.camera.right = 5;
-      keyLight.shadow.camera.top = 6.5;
-      keyLight.shadow.camera.bottom = -6.5;
-      keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 30;
-      keyLight.shadow.radius = 7;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.03;
+      keyLight.position.set(-4, 6, 8);
       scene.add(keyLight);
-      scene.add(keyLight.target);
 
       const rimLight = new THREE.PointLight(0x8682f9, 22, 18);
       rimLight.position.set(4, 0, 4);
@@ -96,9 +80,8 @@ const IdCard3D = () => {
 
       // Draw all ID information into a texture placed on the front of the 3D mesh.
       const faceCanvas = document.createElement('canvas');
-      const FACE_SCALE = 2; // resolusi tekstur 2x (1800 x 2720) agar teks & foto tajam
-      faceCanvas.width = 900 * FACE_SCALE;
-      faceCanvas.height = 1360 * FACE_SCALE;
+      faceCanvas.width = 900;
+      faceCanvas.height = 1360;
       const faceContext = faceCanvas.getContext('2d');
       const texture = new THREE.CanvasTexture(faceCanvas);
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -108,10 +91,7 @@ const IdCard3D = () => {
         const ctx = faceContext;
         if (!ctx) return;
 
-        ctx.setTransform(FACE_SCALE, 0, 0, FACE_SCALE, 0, 0);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.clearRect(0, 0, 900, 1360);
+        ctx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
         ctx.save();
         ctx.beginPath();
         ctx.roundRect(0, 0, 900, 1360, 52);
@@ -165,7 +145,7 @@ const IdCard3D = () => {
         }
 
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#111111';
+        ctx.fillStyle = '#ffb937';
         ctx.font = 'bold 47px Arial, sans-serif';
         ctx.fillText('ALDI BENEDITC PURBA', 450, 1000);
 
@@ -213,40 +193,6 @@ const IdCard3D = () => {
       face.position.set(0, -4.65, 0.108);
       rig.add(face);
 
-      // Sisi belakang kartu (terlihat saat kartu di-drag memutar)
-      const backCanvas = document.createElement('canvas');
-      backCanvas.width = 900 * FACE_SCALE;
-      backCanvas.height = 1360 * FACE_SCALE;
-      const backCtx = backCanvas.getContext('2d');
-      backCtx.setTransform(FACE_SCALE, 0, 0, FACE_SCALE, 0, 0);
-      const backGradient = backCtx.createLinearGradient(0, 0, 900, 1360);
-      backGradient.addColorStop(0, '#9f7f27');
-      backGradient.addColorStop(1, '#ffb800');
-      backCtx.fillStyle = backGradient;
-      backCtx.fillRect(0, 0, 900, 1360);
-      backCtx.strokeStyle = '#8682f9';
-      backCtx.lineWidth = 14;
-      backCtx.strokeRect(44, 44, 812, 1272);
-      backCtx.fillStyle = '#111111';
-      backCtx.textAlign = 'center';
-      backCtx.textBaseline = 'middle';
-      backCtx.font = 'bold 74px Arial, sans-serif';
-      backCtx.fillText('CREATIVE ID', 450, 600);
-      backCtx.font = '600 42px Arial, sans-serif';
-      backCtx.fillText('ALDI BENEDITC PURBA', 450, 700);
-      backCtx.font = '600 32px Arial, sans-serif';
-      backCtx.fillText('Character Designer • Illustrator', 450, 760);
-      const backTexture = new THREE.CanvasTexture(backCanvas);
-      backTexture.colorSpace = THREE.SRGBColorSpace;
-      backTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const back = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.43, 3.72),
-        new THREE.MeshStandardMaterial({ map: backTexture, roughness: 0.5, metalness: 0.02 })
-      );
-      back.position.set(0, -4.65, -0.108);
-      back.rotation.y = Math.PI;
-      rig.add(back);
-
       // Physical card slot and metal clip.
       const slot = new THREE.Mesh(
         new THREE.TorusGeometry(0.19, 0.045, 12, 36),
@@ -272,10 +218,9 @@ const IdCard3D = () => {
 
       // Tali lanyard diperpanjang ke atas agar menembus batas atas viewport/navbar
       const strapCanvas = document.createElement('canvas');
-      strapCanvas.width = 512;
-      strapCanvas.height = 2048;
+      strapCanvas.width = 256;
+      strapCanvas.height = 1024;
       const strapContext = strapCanvas.getContext('2d');
-      strapContext.scale(2, 2);
       const strapGradient = strapContext.createLinearGradient(0, 0, 256, 0);
       strapGradient.addColorStop(0, '#9f7f27');
       strapGradient.addColorStop(0.48, '#ffcf55');
@@ -295,7 +240,6 @@ const IdCard3D = () => {
 
       const strapTexture = new THREE.CanvasTexture(strapCanvas);
       strapTexture.colorSpace = THREE.SRGBColorSpace;
-      strapTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
       const strap = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 3.2, 0.055),
         new THREE.MeshStandardMaterial({
@@ -317,20 +261,6 @@ const IdCard3D = () => {
         edge.position.set(edgeX, -0.85, 0.012);
         rig.add(edge);
       });
-
-      // Semua bagian kartu & tali melempar bayangan
-      rig.traverse((object) => {
-        if (object.isMesh) object.castShadow = true;
-      });
-
-      // Dinding transparan di belakang kartu: hanya menampilkan bayangan kartu
-      const shadowWall = new THREE.Mesh(
-        new THREE.PlaneGeometry(30, 30),
-        new THREE.ShadowMaterial({ color: 0x2a1800, opacity: 0.34, depthWrite: false })
-      );
-      shadowWall.position.set(0, 0, -1.8);
-      shadowWall.receiveShadow = true;
-      scene.add(shadowWall);
 
       const resize = () => {
         if (!mount || !renderer) return;
@@ -357,100 +287,36 @@ const IdCard3D = () => {
       resizeObserver.observe(mount);
       resize();
 
-      // ===== Interaksi: drag kiri/kanan untuk memutar, hover untuk parallax =====
-      const canvas = renderer.domElement;
-      const TWO_PI = Math.PI * 2;
-      const MAX_DRAG_PITCH = 0.2;
-      rig.rotation.order = 'YXZ';
-
-      let yaw = 0;
-      let yawVelocity = 0;
-      let pitch = 0;
-      let hoverYaw = 0;
-      let hoverPitch = 0;
-      let dragPitch = 0;
-      let dragging = false;
-      let lastX = 0;
-      let lastY = 0;
-
-      const onPointerDown = (event) => {
-        dragging = true;
-        lastX = event.clientX;
-        lastY = event.clientY;
-        yawVelocity = 0;
-        if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
-        canvas.classList.add('is-dragging');
-      };
+      let pointerX = 0;
+      let pointerY = 0;
+      let targetX = 0;
+      let targetY = 0;
 
       const onPointerMove = (event) => {
-        if (dragging) {
-          const dx = event.clientX - lastX;
-          const dy = event.clientY - lastY;
-          lastX = event.clientX;
-          lastY = event.clientY;
-          const deltaYaw = dx * 0.011;
-          yaw += deltaYaw;
-          yawVelocity = deltaYaw;
-          dragPitch = Math.max(-MAX_DRAG_PITCH, Math.min(MAX_DRAG_PITCH, dragPitch + dy * 0.004));
-          return;
-        }
-        if (event.pointerType !== 'mouse') return;
-        const bounds = canvas.getBoundingClientRect();
-        const pointerX = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
-        const pointerY = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
-        hoverYaw = pointerX * 0.2;
-        hoverPitch = pointerY * 0.11;
+        const bounds = renderer.domElement.getBoundingClientRect();
+        pointerX = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+        pointerY = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
+        targetY = pointerX * 0.2;
+        targetX = pointerY * 0.11;
       };
-
-      const endDrag = (event) => {
-        if (!dragging) return;
-        dragging = false;
-        dragPitch = 0;
-        if (canvas.releasePointerCapture && canvas.hasPointerCapture?.(event.pointerId)) {
-          canvas.releasePointerCapture(event.pointerId);
-        }
-        canvas.classList.remove('is-dragging');
-      };
-
       const onPointerLeave = () => {
-        hoverYaw = 0;
-        hoverPitch = 0;
+        targetX = 0;
+        targetY = 0;
       };
-
-      canvas.addEventListener('pointerdown', onPointerDown);
-      canvas.addEventListener('pointermove', onPointerMove);
-      canvas.addEventListener('pointerup', endDrag);
-      canvas.addEventListener('pointercancel', endDrag);
-      canvas.addEventListener('pointerleave', onPointerLeave);
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
       const clock = new THREE.Clock();
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const animate = () => {
         if (disposed) return;
-        const delta = Math.min(clock.getDelta(), 0.05) * 60; // 1 = frame 60fps
-        const elapsed = clock.elapsedTime;
-
-        if (dragging) {
-          // kecepatan lama meluruh bila pointer berhenti bergerak sebelum dilepas
-          yawVelocity *= Math.pow(0.85, delta);
-        } else {
-          // setelah dilepas: berputar sesuai momentum, lalu kembali menghadap depan
-          const restYaw = Math.round(yaw / TWO_PI) * TWO_PI + hoverYaw;
-          yawVelocity += (restYaw - yaw) * 0.018 * delta;
-          yawVelocity *= Math.pow(0.9, delta);
-          yaw += yawVelocity * delta;
-        }
-
-        const targetPitch = dragging ? dragPitch : hoverPitch;
-        pitch += (targetPitch - pitch) * 0.08 * delta;
-
+        const elapsed = clock.getElapsedTime();
         if (!reducedMotion) {
           rig.rotation.z = Math.sin(elapsed * 1.15) * 0.03;
           rig.position.y = 3.55 + Math.sin(elapsed * 1.5) * 0.03;
         }
-        rig.rotation.y = yaw;
-        rig.rotation.x = pitch;
-
+        rig.rotation.x += (targetX - rig.rotation.x) * 0.045;
+        rig.rotation.y += (targetY - rig.rotation.y) * 0.045;
         renderer.render(scene, camera);
         animationFrameId = window.requestAnimationFrame(animate);
       };
@@ -460,12 +326,8 @@ const IdCard3D = () => {
         disposed = true;
         window.cancelAnimationFrame(animationFrameId);
         resizeObserver?.disconnect();
-        canvas.removeEventListener('pointerdown', onPointerDown);
-        canvas.removeEventListener('pointermove', onPointerMove);
-        canvas.removeEventListener('pointerup', endDrag);
-        canvas.removeEventListener('pointercancel', endDrag);
-        canvas.removeEventListener('pointerleave', onPointerLeave);
-        keyLight.shadow.map?.dispose();
+        renderer.domElement.removeEventListener('pointermove', onPointerMove);
+        renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
         scene.traverse((object) => {
           if (object.geometry) object.geometry.dispose();
           if (object.material) {
