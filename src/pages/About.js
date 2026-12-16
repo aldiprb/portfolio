@@ -22,6 +22,35 @@ const drawRoundedRect = (ctx, x, y, width, height, radius) => {
 };
 
 /**
+ * Mengonversi kanvas 2D menjadi THREE.DataTexture beresolusi Power-of-Two
+ * agar tidak pernah gagal/hitam pekat pada driver WebGL Firefox/ANGLE.
+ */
+const syncCanvasToDataTexture = (canvas, ctx, existingTexture = null) => {
+  const { width, height } = canvas;
+  const imageData = ctx.getImageData(0, 0, width, height);
+
+  if (existingTexture) {
+    existingTexture.image.data.set(imageData.data);
+    existingTexture.needsUpdate = true;
+    return existingTexture;
+  }
+
+  const texture = new THREE.DataTexture(
+    new Uint8Array(imageData.data.buffer),
+    width,
+    height,
+    THREE.RGBAFormat
+  );
+  texture.flipY = true;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+};
+
+/**
  * Membuat WebGLRenderer dengan beberapa opsi fallback agar tidak gagal
  * pada browser/driver GPU yang menolak high-performance atau MSAA + alpha.
  */
@@ -45,7 +74,7 @@ const createSafeWebGLRenderer = () => {
 
 /**
  * 3D ID card rendered with Three.js.
- * Mendukung tekstur HD ringan, drag kanan-kiri interaktif, sisi belakang kartu,
+ * Mendukung tekstur HD Power-of-Two, drag kanan-kiri interaktif, sisi belakang kartu,
  * serta bayangan realistis di belakang kartu.
  */
 const IdCard3D = () => {
@@ -91,7 +120,7 @@ const IdCard3D = () => {
       scene.add(new THREE.AmbientLight(0xffffff, 1.45));
 
       const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
-      keyLight.position.set(-2.2, 3.8, 8.5);
+      keyLight.position.set(-3.4, 4.4, 7.8);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.width = 1024;
       keyLight.shadow.mapSize.height = 1024;
@@ -101,7 +130,7 @@ const IdCard3D = () => {
       keyLight.shadow.camera.right = 5;
       keyLight.shadow.camera.top = 5;
       keyLight.shadow.camera.bottom = -5.5;
-      keyLight.shadow.radius = 4;
+      keyLight.shadow.radius = 5;
       keyLight.shadow.bias = -0.0005;
       scene.add(keyLight);
 
@@ -118,10 +147,10 @@ const IdCard3D = () => {
         new THREE.PlaneGeometry(18, 18),
         new THREE.ShadowMaterial({
           color: 0x3a2200,
-          opacity: 0.24,
+          opacity: 0.26,
         })
       );
-      shadowPlane.position.set(0, 0, -1.55);
+      shadowPlane.position.set(0, 0, -1.15);
       shadowPlane.receiveShadow = true;
       scene.add(shadowPlane);
 
@@ -144,22 +173,18 @@ const IdCard3D = () => {
       cardBody.receiveShadow = true;
       rig.add(cardBody);
 
-      // Kanvas tekstur resolusi HD (1.5x supersampling agar tajam namun tetap ringan)
-      const HD_SCALE = 1.5;
+      // Kanvas tekstur HD Power-of-Two (1024 x 2048) dengan ruang koordinat 900 x 1360
       const BASE_W = 900;
       const BASE_H = 1360;
-      const faceCanvas = document.createElement('canvas');
-      faceCanvas.width = BASE_W * HD_SCALE;
-      faceCanvas.height = BASE_H * HD_SCALE;
-      const faceContext = faceCanvas.getContext('2d');
+      const TEX_W = 1024;
+      const TEX_H = 2048;
 
-      const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
-      const texture = new THREE.CanvasTexture(faceCanvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.minFilter = THREE.LinearMipmapLinearFilter;
-      texture.magFilter = THREE.LinearFilter;
-      texture.generateMipmaps = true;
-      texture.anisotropy = maxAnisotropy;
+      const faceCanvas = document.createElement('canvas');
+      faceCanvas.width = TEX_W;
+      faceCanvas.height = TEX_H;
+      const faceContext = faceCanvas.getContext('2d', { willReadFrequently: true });
+
+      let faceTexture = null;
 
       const drawCardFace = (photo) => {
         const ctx = faceContext;
@@ -167,8 +192,8 @@ const IdCard3D = () => {
 
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
-        ctx.scale(HD_SCALE, HD_SCALE);
+        ctx.clearRect(0, 0, TEX_W, TEX_H);
+        ctx.scale(TEX_W / BASE_W, TEX_H / BASE_H);
 
         drawRoundedRect(ctx, 0, 0, BASE_W, BASE_H, 52);
         ctx.clip();
@@ -220,7 +245,7 @@ const IdCard3D = () => {
           ctx.fillText('PROFILE PHOTO', 450, photoY + photoH / 2);
         }
 
-        // Nama diubah menjadi warna hitam agar jelas
+        // Nama warna hitam pekat agar kontras dan jelas
         ctx.textAlign = 'center';
         ctx.fillStyle = '#000000';
         ctx.font = 'bold 47px Arial, sans-serif';
@@ -246,7 +271,7 @@ const IdCard3D = () => {
         });
 
         ctx.restore();
-        texture.needsUpdate = true;
+        faceTexture = syncCanvasToDataTexture(faceCanvas, ctx, faceTexture);
       };
 
       drawCardFace(null);
@@ -262,7 +287,9 @@ const IdCard3D = () => {
       const face = new THREE.Mesh(
         new THREE.PlaneGeometry(2.43, 3.72),
         new THREE.MeshStandardMaterial({
-          map: texture,
+          map: faceTexture,
+          transparent: true,
+          alphaTest: 0.05,
           roughness: 0.45,
           metalness: 0.02,
         })
@@ -270,13 +297,13 @@ const IdCard3D = () => {
       face.position.set(0, -4.65, 0.108);
       rig.add(face);
 
-      // Sisi belakang kartu agar tetap rapi saat di-drag berputar ke kanan/kiri
+      // Sisi belakang kartu HD (1024 x 2048) agar tetap rapi saat di-drag berputar ke kanan/kiri
       const backCanvas = document.createElement('canvas');
-      backCanvas.width = BASE_W * HD_SCALE;
-      backCanvas.height = BASE_H * HD_SCALE;
+      backCanvas.width = TEX_W;
+      backCanvas.height = TEX_H;
       const backCtx = backCanvas.getContext('2d');
       if (backCtx) {
-        backCtx.scale(HD_SCALE, HD_SCALE);
+        backCtx.scale(TEX_W / BASE_W, TEX_H / BASE_H);
         drawRoundedRect(backCtx, 0, 0, BASE_W, BASE_H, 52);
         backCtx.clip();
         backCtx.fillStyle = '#ffffff';
@@ -286,7 +313,7 @@ const IdCard3D = () => {
         backCtx.fillStyle = '#2b2b3a';
         backCtx.fillRect(0, 140, BASE_W, 130);
 
-        // Aksen garis emas & ungu
+        // Aksen garis emas
         const backGrad = backCtx.createLinearGradient(0, 0, BASE_W, 0);
         backGrad.addColorStop(0, '#9f7f27');
         backGrad.addColorStop(1, '#ffb800');
@@ -307,14 +334,14 @@ const IdCard3D = () => {
         backCtx.fillText('Character Designer • Illustrator • Web Developer', 450, 780);
       }
 
-      const backTexture = new THREE.CanvasTexture(backCanvas);
-      backTexture.colorSpace = THREE.SRGBColorSpace;
-      backTexture.anisotropy = maxAnisotropy;
+      const backTexture = syncCanvasToDataTexture(backCanvas, backCtx);
 
       const backFace = new THREE.Mesh(
         new THREE.PlaneGeometry(2.43, 3.72),
         new THREE.MeshStandardMaterial({
           map: backTexture,
+          transparent: true,
+          alphaTest: 0.05,
           roughness: 0.45,
           metalness: 0.02,
         })
@@ -350,13 +377,13 @@ const IdCard3D = () => {
       clip.position.set(0, -2.44, 0.03);
       rig.add(clip);
 
-      // Tali lanyard resolusi HD (1.5x)
+      // Tali lanyard HD Power-of-Two (512 x 2048)
       const strapCanvas = document.createElement('canvas');
-      strapCanvas.width = 384;
-      strapCanvas.height = 1536;
+      strapCanvas.width = 512;
+      strapCanvas.height = 2048;
       const strapContext = strapCanvas.getContext('2d');
       if (strapContext) {
-        strapContext.scale(1.5, 1.5);
+        strapContext.scale(2, 2);
         const strapGradient = strapContext.createLinearGradient(0, 0, 256, 0);
         strapGradient.addColorStop(0, '#9f7f27');
         strapGradient.addColorStop(0.48, '#ffcf55');
@@ -375,9 +402,7 @@ const IdCard3D = () => {
         }
       }
 
-      const strapTexture = new THREE.CanvasTexture(strapCanvas);
-      strapTexture.colorSpace = THREE.SRGBColorSpace;
-      strapTexture.anisotropy = maxAnisotropy;
+      const strapTexture = syncCanvasToDataTexture(strapCanvas, strapContext);
       const strap = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 3.2, 0.055),
         new THREE.MeshStandardMaterial({
@@ -467,7 +492,6 @@ const IdCard3D = () => {
           const nextRotY = dragStartRotY + dx * 0.014;
           const nextRotX = THREE.MathUtils.clamp(dragStartRotX + dy * 0.005, -0.32, 0.32);
 
-          // Beri efek ayunan pendulum saat kartu digeser ke kanan/kiri
           swingVelZ += (nextRotY - rotY) * 0.35;
           velY = (nextRotY - rotY) * 18;
           velX = (nextRotX - rotX) * 18;
@@ -523,7 +547,6 @@ const IdCard3D = () => {
         const elapsed = clock.elapsedTime;
 
         if (!isDragging) {
-          // Kembalikan kartu secara halus ke posisi depan dengan efek pegas
           const stiffness = 18;
           const damping = 6.2;
 
