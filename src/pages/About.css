@@ -199,7 +199,7 @@
 /* Tablet breakpoint */
 @media (max-width: 1024px) {
   .about-container {
-    padding: 0 0 60px;
+    padding: 0 0 0px;
     min-height: 100vh;
   }
 
