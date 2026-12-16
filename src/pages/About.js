@@ -4,6 +4,46 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import './About.css';
 
 /**
+ * Helper untuk menggambar persegi panjang bersudut melengkung secara manual
+ * agar kompatibel di semua browser/WebView tanpa bergantung pada ctx.roundRect().
+ */
+const drawRoundedRect = (ctx, x, y, width, height, radius) => {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+};
+
+/**
+ * Membuat WebGLRenderer dengan beberapa opsi fallback agar tidak gagal
+ * pada browser/driver GPU yang menolak high-performance atau MSAA + alpha.
+ */
+const createSafeWebGLRenderer = () => {
+  const configs = [
+    { alpha: true, antialias: true, powerPreference: 'default' },
+    { alpha: true, antialias: false, powerPreference: 'default' },
+    { alpha: true, antialias: false, powerPreference: 'low-power' },
+  ];
+
+  let lastError;
+  for (const config of configs) {
+    try {
+      return new THREE.WebGLRenderer(config);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+};
+
+/**
  * 3D ID card rendered with Three.js.
  * The card face is drawn to a CanvasTexture so the existing profile photo and
  * identity details remain part of the 3D object.
@@ -11,6 +51,7 @@ import './About.css';
 const IdCard3D = () => {
   const mountRef = useRef(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [fallbackTilt, setFallbackTilt] = useState({ rotateX: 0, rotateY: 0 });
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -26,11 +67,7 @@ const IdCard3D = () => {
       const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
       camera.position.set(0, 0.5, 9.4);
 
-      renderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: true,
-        powerPreference: 'high-performance',
-      });
+      renderer = createSafeWebGLRenderer();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -85,7 +122,7 @@ const IdCard3D = () => {
       const faceContext = faceCanvas.getContext('2d');
       const texture = new THREE.CanvasTexture(faceCanvas);
       texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy() || 1);
 
       const drawCardFace = (photo) => {
         const ctx = faceContext;
@@ -93,8 +130,7 @@ const IdCard3D = () => {
 
         ctx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
         ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(0, 0, 900, 1360, 52);
+        drawRoundedRect(ctx, 0, 0, 900, 1360, 52);
         ctx.clip();
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, 900, 1360);
@@ -349,10 +385,33 @@ const IdCard3D = () => {
     }
   }, []);
 
+  const handleFallbackMove = (event) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+    const y = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
+    setFallbackTilt({
+      rotateX: -y * 10,
+      rotateY: x * 14,
+    });
+  };
+
+  const handleFallbackLeave = () => {
+    setFallbackTilt({ rotateX: 0, rotateY: 0 });
+  };
+
   return (
     <div className="id-card-3d-stage" ref={mountRef}>
       {webglUnavailable && (
-        <div className="id-card-3d-fallback">
+        <div
+          className="id-card-3d-fallback"
+          onPointerMove={handleFallbackMove}
+          onPointerLeave={handleFallbackLeave}
+          style={{
+            transform: `rotateX(${fallbackTilt.rotateX}deg) rotateY(${fallbackTilt.rotateY}deg)`,
+            transition: 'transform 0.15s ease-out',
+            transformStyle: 'preserve-3d',
+          }}
+        >
           <img src={`${process.env.PUBLIC_URL || ''}/pfp.jpg`} alt="Aldi Beneditc Purba" />
           <strong>ALDI BENEDITC PURBA</strong>
           <span>Character Designer</span>
