@@ -22,36 +22,453 @@ const drawRoundedRect = (ctx, x, y, width, height, radius) => {
 };
 
 /**
- * Membuat WebGLRenderer dengan beberapa opsi fallback agar tidak gagal
- * pada browser/driver GPU yang menolak high-performance atau MSAA + alpha.
+ * Mengonversi kanvas 2D menjadi THREE.DataTexture beresolusi Power-of-Two
+ * agar tajam dan tidak pernah hitam pekat pada driver WebGL Firefox/ANGLE.
  */
-const createSafeWebGLRenderer = () => {
-  const configs = [
-    { alpha: true, antialias: true, powerPreference: 'default' },
-    { alpha: true, antialias: false, powerPreference: 'default' },
-    { alpha: true, antialias: false, powerPreference: 'low-power' },
+const syncCanvasToDataTexture = (canvas, ctx, existingTexture = null) => {
+  const { width, height } = canvas;
+  const imageData = ctx.getImageData(0, 0, width, height);
+
+  if (existingTexture) {
+    existingTexture.image.data.set(imageData.data);
+    existingTexture.needsUpdate = true;
+    return existingTexture;
+  }
+
+  const texture = new THREE.DataTexture(
+    new Uint8Array(imageData.data.buffer),
+    width,
+    height,
+    THREE.RGBAFormat
+  );
+  texture.flipY = true;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+};
+
+/**
+ * Mencoba memperoleh konteks WebGL dengan atribut minimal (stencil: false)
+ * agar kompatibel dengan konfigurasi ANGLE/EGL yang ketat.
+ */
+const createCompatibleRenderer = () => {
+  const canvas = document.createElement('canvas');
+  const contextTypes = ['webgl2', 'webgl', 'experimental-webgl'];
+  const attributeOptions = [
+    {
+      alpha: true,
+      antialias: true,
+      depth: true,
+      stencil: false,
+      powerPreference: 'default',
+      failIfMajorPerformanceCaveat: false,
+    },
+    {
+      alpha: true,
+      antialias: false,
+      depth: true,
+      stencil: false,
+      powerPreference: 'default',
+      failIfMajorPerformanceCaveat: false,
+    },
+    {
+      alpha: true,
+      antialias: false,
+      depth: true,
+      stencil: false,
+      powerPreference: 'low-power',
+      failIfMajorPerformanceCaveat: false,
+    },
   ];
 
-  let lastError;
-  for (const config of configs) {
-    try {
-      return new THREE.WebGLRenderer(config);
-    } catch (err) {
-      lastError = err;
+  for (const attrs of attributeOptions) {
+    for (const type of contextTypes) {
+      let gl = null;
+      try {
+        gl = canvas.getContext(type, attrs);
+      } catch (_) {
+        gl = null;
+      }
+      if (gl) {
+        return new THREE.WebGLRenderer({
+          canvas,
+          context: gl,
+          alpha: true,
+          antialias: attrs.antialias,
+          powerPreference: attrs.powerPreference,
+        });
+      }
     }
   }
-  throw lastError;
+
+  throw new Error('WebGL context unavailable on current browser/GPU configuration');
+};
+
+/**
+ * Fallback interaktif berbasis CSS 3D apabila WebGL diblokir oleh browser/GPU.
+ * Tetap menampilkan tali lanyard, klip, ID card HD, nama hitam, bayangan belakang,
+ * serta interaksi drag kanan-kiri.
+ */
+const Css3DIdCardFallback = () => {
+  const [rotY, setRotY] = useState(0);
+  const [rotX, setRotX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef({
+    active: false,
+    startX: 0,
+    startY: 0,
+    baseRotY: 0,
+    baseRotX: 0,
+  });
+
+  const barcodeWidths = [
+    3, 5, 2, 7, 3, 4, 2, 6, 3, 5, 2, 4, 7, 2, 3, 5, 2, 6, 3, 4, 2, 7, 3, 5, 2, 4,
+  ];
+
+  const onPointerDown = (e) => {
+    dragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseRotY: rotY,
+      baseRotX: rotX,
+    };
+    setIsDragging(true);
+    if (e.currentTarget.setPointerCapture) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // Abaikan
+      }
+    }
+  };
+
+  const onPointerMove = (e) => {
+    if (dragRef.current.active) {
+      const dx = e.clientX - dragRef.current.startX;
+      const dy = e.clientY - dragRef.current.startY;
+      setRotY(dragRef.current.baseRotY + dx * 0.65);
+      setRotX(Math.max(-18, Math.min(18, dragRef.current.baseRotX - dy * 0.2)));
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    setRotY(nx * 14);
+    setRotX(-ny * 8);
+  };
+
+  const onPointerUp = () => {
+    if (!dragRef.current.active) return;
+    dragRef.current.active = false;
+    setIsDragging(false);
+    setRotY(0);
+    setRotX(0);
+  };
+
+  const onPointerLeave = () => {
+    if (!dragRef.current.active) {
+      setRotY(0);
+      setRotX(0);
+    }
+  };
+
+  return (
+    <div
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onPointerLeave={onPointerLeave}
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+        perspective: '1300px',
+        cursor: isDragging ? 'grabbing' : 'grab',
+        userSelect: 'none',
+        touchAction: 'pan-y',
+      }}
+      role="img"
+      aria-label="3D creative identification card for Aldi Beneditc Purba"
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          transformOrigin: '50% 0%',
+          transform: `rotateX(${rotX}deg) rotateY(${rotY}deg)`,
+          transition: isDragging
+            ? 'none'
+            : 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)',
+          transformStyle: 'preserve-3d',
+          filter: 'drop-shadow(18px 26px 22px rgba(45, 25, 0, 0.32))',
+        }}
+      >
+        {/* Tali Lanyard */}
+        <div
+          style={{
+            width: '44px',
+            height: '185px',
+            background: 'linear-gradient(90deg, #9f7f27 0%, #ffcf55 50%, #c18b18 100%)',
+            borderLeft: '2px solid rgba(255,255,255,0.85)',
+            borderRight: '2px solid rgba(255,255,255,0.85)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+          }}
+        >
+          <span
+            style={{
+              writingMode: 'vertical-rl',
+              transform: 'rotate(180deg)',
+              color: 'rgba(255,255,255,0.9)',
+              fontWeight: 700,
+              fontSize: '11px',
+              letterSpacing: '1.5px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            ALDI • DESIGNER
+          </span>
+        </div>
+
+        {/* Klip Logam & Ring Ungu */}
+        <div
+          style={{
+            width: '26px',
+            height: '22px',
+            background: 'linear-gradient(135deg, #e2e5ef, #9aa0b2)',
+            borderRadius: '4px',
+            marginTop: '-2px',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
+          }}
+        />
+        <div
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '50%',
+            border: '5px solid #8682f9',
+            marginTop: '-6px',
+            marginBottom: '-14px',
+            zIndex: 2,
+            background: 'transparent',
+          }}
+        />
+
+        {/* Badan Kartu Bolak-Balik */}
+        <div
+          style={{
+            position: 'relative',
+            width: '286px',
+            height: '435px',
+            transformStyle: 'preserve-3d',
+          }}
+        >
+          {/* Sisi Depan */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: '#ffffff',
+              borderRadius: '20px',
+              border: '6px solid #f4f1ff',
+              boxShadow: 'inset 0 0 0 2px #e0dcff',
+              padding: '24px 18px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              backfaceVisibility: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                padding: '10px 0',
+                borderRadius: '8px',
+                background: 'linear-gradient(90deg, #9f7f27, #ffb800)',
+                color: '#ffffff',
+                fontWeight: 800,
+                fontSize: '18px',
+                letterSpacing: '1px',
+                textAlign: 'center',
+                marginBottom: '16px',
+              }}
+            >
+              CREATIVE ID
+            </div>
+
+            <div
+              style={{
+                width: '166px',
+                height: '198px',
+                padding: '4px',
+                background: '#ffb937',
+                border: '2px solid #8682f9',
+                marginBottom: '14px',
+              }}
+            >
+              <img
+                src={`${process.env.PUBLIC_URL || ''}/pfp.jpg`}
+                alt="Aldi Beneditc Purba"
+                draggable={false}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block',
+                }}
+              />
+            </div>
+
+            <strong
+              style={{
+                color: '#000000',
+                fontSize: '16px',
+                fontWeight: 800,
+                letterSpacing: '0.3px',
+                marginBottom: '4px',
+              }}
+            >
+              ALDI BENEDITC PURBA
+            </strong>
+
+            <span
+              style={{
+                color: '#2b2b3a',
+                fontSize: '13px',
+                fontWeight: 600,
+                marginBottom: '4px',
+              }}
+            >
+              Character Designer
+            </span>
+
+            <span
+              style={{
+                color: '#8682f9',
+                fontSize: '11px',
+                fontWeight: 700,
+                marginBottom: '12px',
+              }}
+            >
+              ID: 2026-ABP-001
+            </span>
+
+            {/* Barcode */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '2px',
+                height: '18px',
+                marginTop: 'auto',
+              }}
+            >
+              {barcodeWidths.map((w, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    display: 'inline-block',
+                    width: `${w}px`,
+                    height: '100%',
+                    backgroundColor: '#2b2b3a',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Sisi Belakang (Terlihat saat di-drag > 90 derajat) */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: '#ffffff',
+              borderRadius: '20px',
+              border: '6px solid #f4f1ff',
+              transform: 'rotateY(180deg)',
+              backfaceVisibility: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                height: '44px',
+                background: '#2b2b3a',
+                marginTop: '44px',
+              }}
+            />
+            <div
+              style={{
+                width: '86%',
+                height: '6px',
+                background: 'linear-gradient(90deg, #9f7f27, #ffb800)',
+                marginTop: '18px',
+              }}
+            />
+            <div
+              style={{
+                marginTop: 'auto',
+                marginBottom: 'auto',
+                textAlign: 'center',
+                padding: '0 16px',
+              }}
+            >
+              <div
+                style={{
+                  color: '#000000',
+                  fontWeight: 800,
+                  fontSize: '17px',
+                  marginBottom: '6px',
+                }}
+              >
+                ALDI BENEDITC PURBA
+              </div>
+              <div
+                style={{
+                  color: '#8682f9',
+                  fontWeight: 700,
+                  fontSize: '12px',
+                  marginBottom: '8px',
+                }}
+              >
+                CREATIVE PORTFOLIO PASS
+              </div>
+              <div style={{ color: '#555568', fontSize: '11px' }}>
+                Character Designer • Illustrator • Web Developer
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 /**
  * 3D ID card rendered with Three.js.
- * Mendukung tekstur HD ringan, drag kanan-kiri interaktif, sisi belakang kartu,
- * serta bayangan realistis di belakang kartu.
+ * Mendukung tekstur HD Power-of-Two, drag kanan-kiri interaktif, sisi belakang kartu,
+ * bayangan realistis di belakang kartu, serta fallback CSS 3D interaktif.
  */
 const IdCard3D = () => {
   const mountRef = useRef(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
-  const [fallbackTilt, setFallbackTilt] = useState({ rotateX: 0, rotateY: 0 });
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -67,7 +484,7 @@ const IdCard3D = () => {
       const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
       camera.position.set(0, 0.5, 9.4);
 
-      renderer = createSafeWebGLRenderer();
+      renderer = createCompatibleRenderer();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -91,7 +508,7 @@ const IdCard3D = () => {
       scene.add(new THREE.AmbientLight(0xffffff, 1.45));
 
       const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
-      keyLight.position.set(-2.2, 3.8, 8.5);
+      keyLight.position.set(-3.4, 4.4, 7.8);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.width = 1024;
       keyLight.shadow.mapSize.height = 1024;
@@ -101,7 +518,7 @@ const IdCard3D = () => {
       keyLight.shadow.camera.right = 5;
       keyLight.shadow.camera.top = 5;
       keyLight.shadow.camera.bottom = -5.5;
-      keyLight.shadow.radius = 4;
+      keyLight.shadow.radius = 5;
       keyLight.shadow.bias = -0.0005;
       scene.add(keyLight);
 
@@ -118,10 +535,10 @@ const IdCard3D = () => {
         new THREE.PlaneGeometry(18, 18),
         new THREE.ShadowMaterial({
           color: 0x3a2200,
-          opacity: 0.24,
+          opacity: 0.26,
         })
       );
-      shadowPlane.position.set(0, 0, -1.55);
+      shadowPlane.position.set(0, 0, -1.15);
       shadowPlane.receiveShadow = true;
       scene.add(shadowPlane);
 
@@ -144,22 +561,18 @@ const IdCard3D = () => {
       cardBody.receiveShadow = true;
       rig.add(cardBody);
 
-      // Kanvas tekstur resolusi HD (1.5x supersampling agar tajam namun tetap ringan)
-      const HD_SCALE = 1.5;
+      // Kanvas tekstur HD Power-of-Two (1024 x 2048) dengan ruang koordinat 900 x 1360
       const BASE_W = 900;
       const BASE_H = 1360;
-      const faceCanvas = document.createElement('canvas');
-      faceCanvas.width = BASE_W * HD_SCALE;
-      faceCanvas.height = BASE_H * HD_SCALE;
-      const faceContext = faceCanvas.getContext('2d');
+      const TEX_W = 1024;
+      const TEX_H = 2048;
 
-      const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
-      const texture = new THREE.CanvasTexture(faceCanvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.minFilter = THREE.LinearMipmapLinearFilter;
-      texture.magFilter = THREE.LinearFilter;
-      texture.generateMipmaps = true;
-      texture.anisotropy = maxAnisotropy;
+      const faceCanvas = document.createElement('canvas');
+      faceCanvas.width = TEX_W;
+      faceCanvas.height = TEX_H;
+      const faceContext = faceCanvas.getContext('2d', { willReadFrequently: true });
+
+      let faceTexture = null;
 
       const drawCardFace = (photo) => {
         const ctx = faceContext;
@@ -167,8 +580,8 @@ const IdCard3D = () => {
 
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
-        ctx.scale(HD_SCALE, HD_SCALE);
+        ctx.clearRect(0, 0, TEX_W, TEX_H);
+        ctx.scale(TEX_W / BASE_W, TEX_H / BASE_H);
 
         drawRoundedRect(ctx, 0, 0, BASE_W, BASE_H, 52);
         ctx.clip();
@@ -220,7 +633,7 @@ const IdCard3D = () => {
           ctx.fillText('PROFILE PHOTO', 450, photoY + photoH / 2);
         }
 
-        // Nama diubah menjadi warna hitam agar jelas
+        // Nama warna hitam pekat agar jelas
         ctx.textAlign = 'center';
         ctx.fillStyle = '#000000';
         ctx.font = 'bold 47px Arial, sans-serif';
@@ -246,7 +659,7 @@ const IdCard3D = () => {
         });
 
         ctx.restore();
-        texture.needsUpdate = true;
+        faceTexture = syncCanvasToDataTexture(faceCanvas, ctx, faceTexture);
       };
 
       drawCardFace(null);
@@ -262,7 +675,9 @@ const IdCard3D = () => {
       const face = new THREE.Mesh(
         new THREE.PlaneGeometry(2.43, 3.72),
         new THREE.MeshStandardMaterial({
-          map: texture,
+          map: faceTexture,
+          transparent: true,
+          alphaTest: 0.05,
           roughness: 0.45,
           metalness: 0.02,
         })
@@ -270,23 +685,21 @@ const IdCard3D = () => {
       face.position.set(0, -4.65, 0.108);
       rig.add(face);
 
-      // Sisi belakang kartu agar tetap rapi saat di-drag berputar ke kanan/kiri
+      // Sisi belakang kartu HD (1024 x 2048) agar tetap rapi saat di-drag berputar ke kanan/kiri
       const backCanvas = document.createElement('canvas');
-      backCanvas.width = BASE_W * HD_SCALE;
-      backCanvas.height = BASE_H * HD_SCALE;
+      backCanvas.width = TEX_W;
+      backCanvas.height = TEX_H;
       const backCtx = backCanvas.getContext('2d');
       if (backCtx) {
-        backCtx.scale(HD_SCALE, HD_SCALE);
+        backCtx.scale(TEX_W / BASE_W, TEX_H / BASE_H);
         drawRoundedRect(backCtx, 0, 0, BASE_W, BASE_H, 52);
         backCtx.clip();
         backCtx.fillStyle = '#ffffff';
         backCtx.fillRect(0, 0, BASE_W, BASE_H);
 
-        // Strip magnetik dekoratif
         backCtx.fillStyle = '#2b2b3a';
         backCtx.fillRect(0, 140, BASE_W, 130);
 
-        // Aksen garis emas & ungu
         const backGrad = backCtx.createLinearGradient(0, 0, BASE_W, 0);
         backGrad.addColorStop(0, '#9f7f27');
         backGrad.addColorStop(1, '#ffb800');
@@ -307,14 +720,14 @@ const IdCard3D = () => {
         backCtx.fillText('Character Designer • Illustrator • Web Developer', 450, 780);
       }
 
-      const backTexture = new THREE.CanvasTexture(backCanvas);
-      backTexture.colorSpace = THREE.SRGBColorSpace;
-      backTexture.anisotropy = maxAnisotropy;
+      const backTexture = syncCanvasToDataTexture(backCanvas, backCtx);
 
       const backFace = new THREE.Mesh(
         new THREE.PlaneGeometry(2.43, 3.72),
         new THREE.MeshStandardMaterial({
           map: backTexture,
+          transparent: true,
+          alphaTest: 0.05,
           roughness: 0.45,
           metalness: 0.02,
         })
@@ -350,13 +763,13 @@ const IdCard3D = () => {
       clip.position.set(0, -2.44, 0.03);
       rig.add(clip);
 
-      // Tali lanyard resolusi HD (1.5x)
+      // Tali lanyard HD Power-of-Two (512 x 2048)
       const strapCanvas = document.createElement('canvas');
-      strapCanvas.width = 384;
-      strapCanvas.height = 1536;
+      strapCanvas.width = 512;
+      strapCanvas.height = 2048;
       const strapContext = strapCanvas.getContext('2d');
       if (strapContext) {
-        strapContext.scale(1.5, 1.5);
+        strapContext.scale(2, 2);
         const strapGradient = strapContext.createLinearGradient(0, 0, 256, 0);
         strapGradient.addColorStop(0, '#9f7f27');
         strapGradient.addColorStop(0.48, '#ffcf55');
@@ -375,9 +788,7 @@ const IdCard3D = () => {
         }
       }
 
-      const strapTexture = new THREE.CanvasTexture(strapCanvas);
-      strapTexture.colorSpace = THREE.SRGBColorSpace;
-      strapTexture.anisotropy = maxAnisotropy;
+      const strapTexture = syncCanvasToDataTexture(strapCanvas, strapContext);
       const strap = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 3.2, 0.055),
         new THREE.MeshStandardMaterial({
@@ -455,7 +866,7 @@ const IdCard3D = () => {
           try {
             renderer.domElement.setPointerCapture(event.pointerId);
           } catch (_) {
-            // Abaikan jika browser tidak mendukung pointer capture
+            // Abaikan
           }
         }
       };
@@ -467,7 +878,6 @@ const IdCard3D = () => {
           const nextRotY = dragStartRotY + dx * 0.014;
           const nextRotX = THREE.MathUtils.clamp(dragStartRotX + dy * 0.005, -0.32, 0.32);
 
-          // Beri efek ayunan pendulum saat kartu digeser ke kanan/kiri
           swingVelZ += (nextRotY - rotY) * 0.35;
           velY = (nextRotY - rotY) * 18;
           velX = (nextRotX - rotX) * 18;
@@ -523,7 +933,6 @@ const IdCard3D = () => {
         const elapsed = clock.elapsedTime;
 
         if (!isDragging) {
-          // Kembalikan kartu secara halus ke posisi depan dengan efek pegas
           const stiffness = 18;
           const damping = 6.2;
 
@@ -576,45 +985,16 @@ const IdCard3D = () => {
         renderer.domElement.remove();
       };
     } catch (error) {
-      console.error('Unable to initialize the Three.js ID card:', error);
+      console.warn('WebGL unavailable, switching to interactive CSS 3D ID card:', error);
       setWebglUnavailable(true);
       if (renderer) renderer.dispose();
       return undefined;
     }
   }, []);
 
-  const handleFallbackMove = (event) => {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
-    const y = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
-    setFallbackTilt({
-      rotateX: -y * 10,
-      rotateY: x * 14,
-    });
-  };
-
-  const handleFallbackLeave = () => {
-    setFallbackTilt({ rotateX: 0, rotateY: 0 });
-  };
-
   return (
     <div className="id-card-3d-stage" ref={mountRef}>
-      {webglUnavailable && (
-        <div
-          className="id-card-3d-fallback"
-          onPointerMove={handleFallbackMove}
-          onPointerLeave={handleFallbackLeave}
-          style={{
-            transform: `rotateX(${fallbackTilt.rotateX}deg) rotateY(${fallbackTilt.rotateY}deg)`,
-            transition: 'transform 0.15s ease-out',
-            transformStyle: 'preserve-3d',
-          }}
-        >
-          <img src={`${process.env.PUBLIC_URL || ''}/pfp.jpg`} alt="Aldi Beneditc Purba" />
-          <strong style={{ color: '#000000' }}>ALDI BENEDITC PURBA</strong>
-          <span>Character Designer</span>
-        </div>
-      )}
+      {webglUnavailable && <Css3DIdCardFallback />}
     </div>
   );
 };
