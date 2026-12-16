@@ -178,6 +178,7 @@ const Css3DIdCardFallback = () => {
         cursor: isDragging ? 'grabbing' : 'grab',
         userSelect: 'none',
         touchAction: 'pan-y',
+        pointerEvents: 'auto',
       }}
       role="img"
       aria-label="3D creative identification card for Aldi Beneditc Purba"
@@ -440,16 +441,18 @@ const Css3DIdCardFallback = () => {
 
 /**
  * 3D ID card rendered with Three.js.
- * Mendukung tekstur HD Power-of-Two, drag kanan-kiri interaktif, sisi belakang kartu,
- * bayangan realistis di belakang kartu, serta fallback CSS 3D interaktif.
+ * Kanvas melebar secara horizontal agar ayunan dan bayangan kartu tidak terpotong,
+ * sementara ukuran kartu tetap konstan berdasarkan tinggi viewport.
  */
 const IdCard3D = () => {
   const mountRef = useRef(null);
+  const hitboxRef = useRef(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return undefined;
+    const hitbox = hitboxRef.current;
+    if (!mount || !hitbox) return undefined;
 
     let renderer;
     let animationFrameId;
@@ -473,7 +476,6 @@ const IdCard3D = () => {
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       renderer.domElement.className = 'id-card-3d-canvas';
-      renderer.domElement.style.cursor = 'grab';
       renderer.domElement.setAttribute('role', 'img');
       renderer.domElement.setAttribute(
         'aria-label',
@@ -491,10 +493,10 @@ const IdCard3D = () => {
       keyLight.shadow.mapSize.height = 1024;
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 20;
-      keyLight.shadow.camera.left = -5;
-      keyLight.shadow.camera.right = 5;
-      keyLight.shadow.camera.top = 5;
-      keyLight.shadow.camera.bottom = -5.5;
+      keyLight.shadow.camera.left = -7.5;
+      keyLight.shadow.camera.right = 7.5;
+      keyLight.shadow.camera.top = 5.5;
+      keyLight.shadow.camera.bottom = -6;
       keyLight.shadow.radius = 5;
       keyLight.shadow.bias = -0.0005;
       scene.add(keyLight);
@@ -507,9 +509,9 @@ const IdCard3D = () => {
       goldLight.position.set(-4, -3, 3);
       scene.add(goldLight);
 
-      // Bidang penangkap bayangan transparan di belakang kartu
+      // Bidang penangkap bayangan transparan yang diperlebar di belakang kartu
       const shadowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(18, 18),
+        new THREE.PlaneGeometry(26, 20),
         new THREE.ShadowMaterial({
           color: 0x3a2200,
           opacity: 0.26,
@@ -801,8 +803,9 @@ const IdCard3D = () => {
 
       const resize = () => {
         if (!mount || !renderer) return;
-        const width = Math.max(mount.clientWidth, 1);
-        const height = Math.max(mount.clientHeight, 1);
+        const canvasEl = renderer.domElement;
+        const width = Math.max(canvasEl.clientWidth || mount.clientWidth, 1);
+        const height = Math.max(canvasEl.clientHeight || mount.clientHeight, 1);
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
 
@@ -819,11 +822,11 @@ const IdCard3D = () => {
 
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(mount);
+      resizeObserver.observe(renderer.domElement);
       resize();
 
-      // Interaksi Drag Kanan-Kiri & Hover Tilt dengan fisika pegas
+      // Interaksi Drag Kanan-Kiri & Hover Tilt melalui hitbox agar tidak memblokir tombol di kanan
       let isDragging = false;
-      let activePointerId = null;
       let dragStartX = 0;
       let dragStartY = 0;
       let dragStartRotY = 0;
@@ -839,78 +842,62 @@ const IdCard3D = () => {
       let hoverTargetX = 0;
       let hoverTargetY = 0;
 
-      const onPointerDown = (event) => {
+      const onHitboxPointerDown = (event) => {
         isDragging = true;
-        activePointerId = event.pointerId;
         dragStartX = event.clientX;
         dragStartY = event.clientY;
         dragStartRotY = rotY;
         dragStartRotX = rotX;
         velX = 0;
         velY = 0;
-        renderer.domElement.style.cursor = 'grabbing';
-        if (renderer.domElement.setPointerCapture) {
-          try {
-            renderer.domElement.setPointerCapture(event.pointerId);
-          } catch (_) {
-            // Abaikan
-          }
-        }
+        hitbox.style.cursor = 'grabbing';
+        document.body.style.userSelect = 'none';
       };
 
-      const onPointerMove = (event) => {
-        if (isDragging) {
-          const dx = event.clientX - dragStartX;
-          const dy = event.clientY - dragStartY;
-          const nextRotY = dragStartRotY + dx * 0.014;
-          const nextRotX = THREE.MathUtils.clamp(dragStartRotX + dy * 0.005, -0.32, 0.32);
-
-          swingVelZ += (nextRotY - rotY) * 0.35;
-          velY = (nextRotY - rotY) * 18;
-          velX = (nextRotX - rotX) * 18;
-
-          rotY = nextRotY;
-          rotX = nextRotX;
-          return;
-        }
-
-        const bounds = renderer.domElement.getBoundingClientRect();
+      const onHitboxPointerMove = (event) => {
+        if (isDragging) return;
+        const bounds = hitbox.getBoundingClientRect();
         const pointerX = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
         const pointerY = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
         hoverTargetY = pointerX * 0.22;
         hoverTargetX = pointerY * 0.11;
       };
 
-      const endDrag = (event) => {
-        if (!isDragging) return;
-        isDragging = false;
-        renderer.domElement.style.cursor = 'grab';
-        if (
-          activePointerId !== null &&
-          renderer.domElement.releasePointerCapture &&
-          event?.pointerId === activePointerId
-        ) {
-          try {
-            renderer.domElement.releasePointerCapture(activePointerId);
-          } catch (_) {
-            // Abaikan
-          }
-        }
-        activePointerId = null;
-      };
-
-      const onPointerLeave = () => {
+      const onHitboxPointerLeave = () => {
         if (!isDragging) {
           hoverTargetX = 0;
           hoverTargetY = 0;
         }
       };
 
-      renderer.domElement.addEventListener('pointerdown', onPointerDown);
-      renderer.domElement.addEventListener('pointermove', onPointerMove);
-      renderer.domElement.addEventListener('pointerup', endDrag);
-      renderer.domElement.addEventListener('pointercancel', endDrag);
-      renderer.domElement.addEventListener('pointerleave', onPointerLeave);
+      const onWindowPointerMove = (event) => {
+        if (!isDragging) return;
+        const dx = event.clientX - dragStartX;
+        const dy = event.clientY - dragStartY;
+        const nextRotY = dragStartRotY + dx * 0.014;
+        const nextRotX = THREE.MathUtils.clamp(dragStartRotX + dy * 0.005, -0.32, 0.32);
+
+        swingVelZ += (nextRotY - rotY) * 0.35;
+        velY = (nextRotY - rotY) * 18;
+        velX = (nextRotX - rotX) * 18;
+
+        rotY = nextRotY;
+        rotX = nextRotX;
+      };
+
+      const onWindowPointerUp = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        hitbox.style.cursor = 'grab';
+        document.body.style.userSelect = '';
+      };
+
+      hitbox.addEventListener('pointerdown', onHitboxPointerDown);
+      hitbox.addEventListener('pointermove', onHitboxPointerMove);
+      hitbox.addEventListener('pointerleave', onHitboxPointerLeave);
+      window.addEventListener('pointermove', onWindowPointerMove);
+      window.addEventListener('pointerup', onWindowPointerUp);
+      window.addEventListener('pointercancel', onWindowPointerUp);
 
       const clock = new THREE.Clock();
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -951,13 +938,15 @@ const IdCard3D = () => {
 
       return () => {
         disposed = true;
+        document.body.style.userSelect = '';
         window.cancelAnimationFrame(animationFrameId);
         resizeObserver?.disconnect();
-        renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-        renderer.domElement.removeEventListener('pointermove', onPointerMove);
-        renderer.domElement.removeEventListener('pointerup', endDrag);
-        renderer.domElement.removeEventListener('pointercancel', endDrag);
-        renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+        hitbox.removeEventListener('pointerdown', onHitboxPointerDown);
+        hitbox.removeEventListener('pointermove', onHitboxPointerMove);
+        hitbox.removeEventListener('pointerleave', onHitboxPointerLeave);
+        window.removeEventListener('pointermove', onWindowPointerMove);
+        window.removeEventListener('pointerup', onWindowPointerUp);
+        window.removeEventListener('pointercancel', onWindowPointerUp);
         scene.traverse((object) => {
           if (object.geometry) object.geometry.dispose();
           if (object.material) {
@@ -981,6 +970,7 @@ const IdCard3D = () => {
 
   return (
     <div className="id-card-3d-stage" ref={mountRef}>
+      {!webglUnavailable && <div className="id-card-3d-hitbox" ref={hitboxRef} />}
       {webglUnavailable && <Css3DIdCardFallback />}
     </div>
   );
