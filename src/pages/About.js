@@ -22,26 +22,11 @@ const drawRoundedRect = (ctx, x, y, width, height, radius) => {
 };
 
 /**
- * Mengonversi kanvas 2D menjadi THREE.DataTexture beresolusi Power-of-Two
- * agar tajam dan tidak pernah hitam pekat pada driver WebGL Firefox/ANGLE.
+ * Membuat CanvasTexture beresolusi Power-of-Two tanpa mipmap
+ * agar tajam, tidak hitam di Firefox/ANGLE, dan langsung ter-update saat foto dimuat.
  */
-const syncCanvasToDataTexture = (canvas, ctx, existingTexture = null) => {
-  const { width, height } = canvas;
-  const imageData = ctx.getImageData(0, 0, width, height);
-
-  if (existingTexture) {
-    existingTexture.image.data.set(imageData.data);
-    existingTexture.needsUpdate = true;
-    return existingTexture;
-  }
-
-  const texture = new THREE.DataTexture(
-    new Uint8Array(imageData.data.buffer),
-    width,
-    height,
-    THREE.RGBAFormat
-  );
-  texture.flipY = true;
+const createSafeCanvasTexture = (canvas) => {
+  const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
@@ -109,8 +94,6 @@ const createCompatibleRenderer = () => {
 
 /**
  * Fallback interaktif berbasis CSS 3D apabila WebGL diblokir oleh browser/GPU.
- * Tetap menampilkan tali lanyard, klip, ID card HD, nama hitam, bayangan belakang,
- * serta interaksi drag kanan-kiri.
  */
 const Css3DIdCardFallback = () => {
   const [rotY, setRotY] = useState(0);
@@ -213,7 +196,6 @@ const Css3DIdCardFallback = () => {
           filter: 'drop-shadow(18px 26px 22px rgba(45, 25, 0, 0.32))',
         }}
       >
-        {/* Tali Lanyard */}
         <div
           style={{
             width: '44px',
@@ -242,7 +224,6 @@ const Css3DIdCardFallback = () => {
           </span>
         </div>
 
-        {/* Klip Logam & Ring Ungu */}
         <div
           style={{
             width: '26px',
@@ -266,7 +247,6 @@ const Css3DIdCardFallback = () => {
           }}
         />
 
-        {/* Badan Kartu Bolak-Balik */}
         <div
           style={{
             position: 'relative',
@@ -275,7 +255,6 @@ const Css3DIdCardFallback = () => {
             transformStyle: 'preserve-3d',
           }}
         >
-          {/* Sisi Depan */}
           <div
             style={{
               position: 'absolute',
@@ -365,7 +344,6 @@ const Css3DIdCardFallback = () => {
               ID: 2026-ABP-001
             </span>
 
-            {/* Barcode */}
             <div
               style={{
                 display: 'flex',
@@ -390,7 +368,6 @@ const Css3DIdCardFallback = () => {
             </div>
           </div>
 
-          {/* Sisi Belakang (Terlihat saat di-drag > 90 derajat) */}
           <div
             style={{
               position: 'absolute',
@@ -570,9 +547,9 @@ const IdCard3D = () => {
       const faceCanvas = document.createElement('canvas');
       faceCanvas.width = TEX_W;
       faceCanvas.height = TEX_H;
-      const faceContext = faceCanvas.getContext('2d', { willReadFrequently: true });
-
-      let faceTexture = null;
+      const faceContext = faceCanvas.getContext('2d');
+      const faceTexture = createSafeCanvasTexture(faceCanvas);
+      let faceMaterial = null;
 
       const drawCardFace = (photo) => {
         const ctx = faceContext;
@@ -659,31 +636,41 @@ const IdCard3D = () => {
         });
 
         ctx.restore();
-        faceTexture = syncCanvasToDataTexture(faceCanvas, ctx, faceTexture);
+        faceTexture.needsUpdate = true;
+        if (faceMaterial) {
+          faceMaterial.needsUpdate = true;
+        }
       };
 
       drawCardFace(null);
+
+      faceMaterial = new THREE.MeshStandardMaterial({
+        map: faceTexture,
+        transparent: true,
+        alphaTest: 0.05,
+        roughness: 0.45,
+        metalness: 0.02,
+      });
+
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.43, 3.72), faceMaterial);
+      face.position.set(0, -4.65, 0.108);
+      rig.add(face);
+
+      // Muat foto profil dan langsung perbarui CanvasTexture
       const photo = new Image();
-      photo.onload = () => {
-        if (!disposed) drawCardFace(photo);
+      const applyLoadedPhoto = () => {
+        if (!disposed && photo.naturalWidth > 0) {
+          drawCardFace(photo);
+        }
       };
+      photo.onload = applyLoadedPhoto;
       photo.onerror = () => {
         if (!disposed) drawCardFace(null);
       };
       photo.src = `${process.env.PUBLIC_URL || ''}/pfp.jpg`;
-
-      const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.43, 3.72),
-        new THREE.MeshStandardMaterial({
-          map: faceTexture,
-          transparent: true,
-          alphaTest: 0.05,
-          roughness: 0.45,
-          metalness: 0.02,
-        })
-      );
-      face.position.set(0, -4.65, 0.108);
-      rig.add(face);
+      if (photo.complete && photo.naturalWidth > 0) {
+        applyLoadedPhoto();
+      }
 
       // Sisi belakang kartu HD (1024 x 2048) agar tetap rapi saat di-drag berputar ke kanan/kiri
       const backCanvas = document.createElement('canvas');
@@ -720,7 +707,7 @@ const IdCard3D = () => {
         backCtx.fillText('Character Designer • Illustrator • Web Developer', 450, 780);
       }
 
-      const backTexture = syncCanvasToDataTexture(backCanvas, backCtx);
+      const backTexture = createSafeCanvasTexture(backCanvas);
 
       const backFace = new THREE.Mesh(
         new THREE.PlaneGeometry(2.43, 3.72),
@@ -788,7 +775,7 @@ const IdCard3D = () => {
         }
       }
 
-      const strapTexture = syncCanvasToDataTexture(strapCanvas, strapContext);
+      const strapTexture = createSafeCanvasTexture(strapCanvas);
       const strap = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 3.2, 0.055),
         new THREE.MeshStandardMaterial({
