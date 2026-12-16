@@ -441,8 +441,8 @@ const Css3DIdCardFallback = () => {
 
 /**
  * 3D ID card rendered with Three.js.
- * Kanvas melebar secara horizontal agar ayunan dan bayangan kartu tidak terpotong,
- * sementara ukuran kartu tetap konstan berdasarkan tinggi viewport.
+ * Kanvas meluas ke segala arah (kiri, kanan, atas, bawah) agar ayunan dan bayangan
+ * tidak pernah terpotong, sementara skala kartu tetap terkunci pada dimensi stage.
  */
 const IdCard3D = () => {
   const mountRef = useRef(null);
@@ -489,14 +489,14 @@ const IdCard3D = () => {
       const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
       keyLight.position.set(-3.4, 4.4, 7.8);
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
       keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 20;
-      keyLight.shadow.camera.left = -7.5;
-      keyLight.shadow.camera.right = 7.5;
-      keyLight.shadow.camera.top = 5.5;
-      keyLight.shadow.camera.bottom = -6;
+      keyLight.shadow.camera.far = 25;
+      keyLight.shadow.camera.left = -15;
+      keyLight.shadow.camera.right = 15;
+      keyLight.shadow.camera.top = 15;
+      keyLight.shadow.camera.bottom = -15;
       keyLight.shadow.radius = 5;
       keyLight.shadow.bias = -0.0005;
       scene.add(keyLight);
@@ -509,9 +509,9 @@ const IdCard3D = () => {
       goldLight.position.set(-4, -3, 3);
       scene.add(goldLight);
 
-      // Bidang penangkap bayangan transparan yang diperlebar di belakang kartu
+      // Bidang penangkap bayangan transparan yang luas ke segala arah
       const shadowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(26, 20),
+        new THREE.PlaneGeometry(60, 60),
         new THREE.ShadowMaterial({
           color: 0x3a2200,
           opacity: 0.26,
@@ -804,25 +804,48 @@ const IdCard3D = () => {
       const resize = () => {
         if (!mount || !renderer) return;
         const canvasEl = renderer.domElement;
-        const width = Math.max(canvasEl.clientWidth || mount.clientWidth, 1);
-        const height = Math.max(canvasEl.clientHeight || mount.clientHeight, 1);
-        renderer.setSize(width, height, false);
-        camera.aspect = width / height;
+        const stageRect = mount.getBoundingClientRect();
+        const canvasRect = canvasEl.getBoundingClientRect();
 
+        const stageHeight = Math.max(stageRect.height || mount.clientHeight, 1);
+        const stageWidth = Math.max(stageRect.width || mount.clientWidth, 1);
+        const canvasHeight = Math.max(Math.round(canvasRect.height) || stageHeight, 1);
+        const canvasWidth = Math.max(Math.round(canvasRect.width) || stageWidth, 1);
+
+        renderer.setSize(canvasWidth, canvasHeight, false);
+        camera.aspect = canvasWidth / canvasHeight;
+
+        // Kunci skala dan posisi 3D ID card agar tetap persis mengikuti ukuran .id-card-3d-stage,
+        // meskipun area render kanvas diperluas ke kiri, kanan, atas, dan bawah.
         const VIEW_TOP = 2.8;
         const VIEW_BOTTOM = -3.35;
         const CARD_FIT_WIDTH = 3.5;
+
+        const padTop = Math.max(0, stageRect.top - canvasRect.top);
+        const padBottom = Math.max(0, canvasRect.bottom - stageRect.bottom);
+        const stageWorldHeight = VIEW_TOP - VIEW_BOTTOM;
+        const unitsPerPixel = stageWorldHeight / stageHeight;
+
+        const actualViewTop = VIEW_TOP + padTop * unitsPerPixel;
+        const actualViewBottom = VIEW_BOTTOM - padBottom * unitsPerPixel;
+
         const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-        const distanceByHeight = (VIEW_TOP - VIEW_BOTTOM) / (2 * halfTan);
-        const distanceByWidth = CARD_FIT_WIDTH / (2 * halfTan * camera.aspect);
-        camera.position.y = (VIEW_TOP + VIEW_BOTTOM) / 2;
-        camera.position.z = Math.max(distanceByHeight, distanceByWidth);
+        const distanceByHeight = (actualViewTop - actualViewBottom) / (2 * halfTan);
+
+        const stageAspect = stageWidth / stageHeight;
+        const stageDistanceByHeight = stageWorldHeight / (2 * halfTan);
+        const stageDistanceByWidth = CARD_FIT_WIDTH / (2 * halfTan * stageAspect);
+        const widthScale = Math.max(1, stageDistanceByWidth / stageDistanceByHeight);
+
+        camera.position.y = (actualViewTop + actualViewBottom) / 2;
+        camera.position.z = distanceByHeight * widthScale;
         camera.updateProjectionMatrix();
       };
 
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(mount);
       resizeObserver.observe(renderer.domElement);
+      window.addEventListener('resize', resize);
       resize();
 
       // Interaksi Drag Kanan-Kiri & Hover Tilt melalui hitbox agar tidak memblokir tombol di kanan
@@ -941,6 +964,7 @@ const IdCard3D = () => {
         document.body.style.userSelect = '';
         window.cancelAnimationFrame(animationFrameId);
         resizeObserver?.disconnect();
+        window.removeEventListener('resize', resize);
         hitbox.removeEventListener('pointerdown', onHitboxPointerDown);
         hitbox.removeEventListener('pointermove', onHitboxPointerMove);
         hitbox.removeEventListener('pointerleave', onHitboxPointerLeave);

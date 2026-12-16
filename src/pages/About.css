@@ -2,7 +2,7 @@
 .about-container {
   min-height: 100vh;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   align-items: stretch;
   justify-content: center;
@@ -433,7 +433,7 @@
     min-height: 100vh;
     min-height: 100dvh;
     position: relative;
-    overflow-x: hidden;
+    overflow: visible;
   }
 
   .about-content {
@@ -498,16 +498,15 @@
   touch-action: pan-y;
 }
 
-/* Kanvas diperlebar ke kiri & kanan tanpa mengubah tinggi agar ukuran 3D ID card tetap sama */
+/* Kanvas meluas ke segala arah (kiri, kanan, atas, bawah) tanpa mengubah skala 3D ID card */
 .id-card-3d-canvas {
   display: block;
   position: absolute;
-  top: 0;
+  top: -220px;
   left: 50%;
   transform: translateX(-50%);
-  width: 240%;
-  max-width: 1400px;
-  height: 100%;
+  width: 300vw;
+  height: calc(100% + 440px);
   outline: none;
   pointer-events: none;
   z-index: 1;
