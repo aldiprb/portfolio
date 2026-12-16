@@ -268,7 +268,18 @@ const IdCard3D = () => {
         const height = Math.max(mount.clientHeight, 1);
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
-        camera.position.z = width < 360 ? 10.8 : width < 500 ? 10.2 : 9.4;
+
+        // Fit kartu: seluruh badan kartu (sampai bagian bawah) harus selalu terlihat.
+        // Area pandang vertikal dari VIEW_TOP (tali keluar dari atas) sampai VIEW_BOTTOM
+        // (sisa ruang untuk ayunan/tilt kartu).
+        const VIEW_TOP = 3.5;
+        const VIEW_BOTTOM = -3.5;
+        const CARD_FIT_WIDTH = 3.5; // lebar kartu + margin ayunan
+        const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const distanceByHeight = (VIEW_TOP - VIEW_BOTTOM) / (2 * halfTan);
+        const distanceByWidth = CARD_FIT_WIDTH / (2 * halfTan * camera.aspect);
+        camera.position.y = (VIEW_TOP + VIEW_BOTTOM) / 2;
+        camera.position.z = Math.max(distanceByHeight, distanceByWidth);
         camera.updateProjectionMatrix();
       };
 
