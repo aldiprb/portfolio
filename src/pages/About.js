@@ -45,8 +45,8 @@ const createSafeWebGLRenderer = () => {
 
 /**
  * 3D ID card rendered with Three.js.
- * The card face is drawn to a CanvasTexture so the existing profile photo and
- * identity details remain part of the 3D object.
+ * Mendukung tekstur HD ringan, drag kanan-kiri interaktif, sisi belakang kartu,
+ * serta bayangan realistis di belakang kartu.
  */
 const IdCard3D = () => {
   const mountRef = useRef(null);
@@ -73,7 +73,13 @@ const IdCard3D = () => {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
+
+      // Aktifkan soft shadow map untuk bayangan realistis di belakang ID card
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
       renderer.domElement.className = 'id-card-3d-canvas';
+      renderer.domElement.style.cursor = 'grab';
       renderer.domElement.setAttribute('role', 'img');
       renderer.domElement.setAttribute(
         'aria-label',
@@ -84,8 +90,19 @@ const IdCard3D = () => {
       // Lighting
       scene.add(new THREE.AmbientLight(0xffffff, 1.45));
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
-      keyLight.position.set(-4, 6, 8);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
+      keyLight.position.set(-2.2, 3.8, 8.5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 1024;
+      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 20;
+      keyLight.shadow.camera.left = -5;
+      keyLight.shadow.camera.right = 5;
+      keyLight.shadow.camera.top = 5;
+      keyLight.shadow.camera.bottom = -5.5;
+      keyLight.shadow.radius = 4;
+      keyLight.shadow.bias = -0.0005;
       scene.add(keyLight);
 
       const rimLight = new THREE.PointLight(0x8682f9, 22, 18);
@@ -96,14 +113,26 @@ const IdCard3D = () => {
       goldLight.position.set(-4, -3, 3);
       scene.add(goldLight);
 
+      // Bidang penangkap bayangan transparan di belakang kartu
+      const shadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 18),
+        new THREE.ShadowMaterial({
+          color: 0x3a2200,
+          opacity: 0.24,
+        })
+      );
+      shadowPlane.position.set(0, 0, -1.55);
+      shadowPlane.receiveShadow = true;
+      scene.add(shadowPlane);
+
       // Pivot rig diletakkan di bagian atas agar ayunan berporos dari navbar
       const rig = new THREE.Group();
       rig.position.y = 3.55;
       scene.add(rig);
 
-      // Main card body (posisi relatif terhadap titik gantung di atas)
+      // Main card body
       const cardBody = new THREE.Mesh(
-        new RoundedBoxGeometry(2.62, 3.98, 0.2, 7, 0.14),
+        new RoundedBoxGeometry(2.62, 3.98, 0.2, 8, 0.14),
         new THREE.MeshStandardMaterial({
           color: 0xf4f1ff,
           metalness: 0.24,
@@ -115,27 +144,38 @@ const IdCard3D = () => {
       cardBody.receiveShadow = true;
       rig.add(cardBody);
 
-      // Draw all ID information into a texture placed on the front of the 3D mesh.
+      // Kanvas tekstur resolusi HD (1.5x supersampling agar tajam namun tetap ringan)
+      const HD_SCALE = 1.5;
+      const BASE_W = 900;
+      const BASE_H = 1360;
       const faceCanvas = document.createElement('canvas');
-      faceCanvas.width = 900;
-      faceCanvas.height = 1360;
+      faceCanvas.width = BASE_W * HD_SCALE;
+      faceCanvas.height = BASE_H * HD_SCALE;
       const faceContext = faceCanvas.getContext('2d');
+
+      const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
       const texture = new THREE.CanvasTexture(faceCanvas);
       texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy() || 1);
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.generateMipmaps = true;
+      texture.anisotropy = maxAnisotropy;
 
       const drawCardFace = (photo) => {
         const ctx = faceContext;
         if (!ctx) return;
 
-        ctx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
         ctx.save();
-        drawRoundedRect(ctx, 0, 0, 900, 1360, 52);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
+        ctx.scale(HD_SCALE, HD_SCALE);
+
+        drawRoundedRect(ctx, 0, 0, BASE_W, BASE_H, 52);
         ctx.clip();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, 900, 1360);
+        ctx.fillRect(0, 0, BASE_W, BASE_H);
 
-        const headerGradient = ctx.createLinearGradient(0, 0, 900, 0);
+        const headerGradient = ctx.createLinearGradient(0, 0, BASE_W, 0);
         headerGradient.addColorStop(0, '#9f7f27');
         headerGradient.addColorStop(1, '#ffb800');
         ctx.fillStyle = headerGradient;
@@ -180,8 +220,9 @@ const IdCard3D = () => {
           ctx.fillText('PROFILE PHOTO', 450, photoY + photoH / 2);
         }
 
+        // Nama diubah menjadi warna hitam agar jelas
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffb937';
+        ctx.fillStyle = '#000000';
         ctx.font = 'bold 47px Arial, sans-serif';
         ctx.fillText('ALDI BENEDITC PURBA', 450, 1000);
 
@@ -222,19 +263,73 @@ const IdCard3D = () => {
         new THREE.PlaneGeometry(2.43, 3.72),
         new THREE.MeshStandardMaterial({
           map: texture,
-          roughness: 0.48,
+          roughness: 0.45,
           metalness: 0.02,
         })
       );
       face.position.set(0, -4.65, 0.108);
       rig.add(face);
 
+      // Sisi belakang kartu agar tetap rapi saat di-drag berputar ke kanan/kiri
+      const backCanvas = document.createElement('canvas');
+      backCanvas.width = BASE_W * HD_SCALE;
+      backCanvas.height = BASE_H * HD_SCALE;
+      const backCtx = backCanvas.getContext('2d');
+      if (backCtx) {
+        backCtx.scale(HD_SCALE, HD_SCALE);
+        drawRoundedRect(backCtx, 0, 0, BASE_W, BASE_H, 52);
+        backCtx.clip();
+        backCtx.fillStyle = '#ffffff';
+        backCtx.fillRect(0, 0, BASE_W, BASE_H);
+
+        // Strip magnetik dekoratif
+        backCtx.fillStyle = '#2b2b3a';
+        backCtx.fillRect(0, 140, BASE_W, 130);
+
+        // Aksen garis emas & ungu
+        const backGrad = backCtx.createLinearGradient(0, 0, BASE_W, 0);
+        backGrad.addColorStop(0, '#9f7f27');
+        backGrad.addColorStop(1, '#ffb800');
+        backCtx.fillStyle = backGrad;
+        backCtx.fillRect(44, 330, 812, 16);
+
+        backCtx.textAlign = 'center';
+        backCtx.fillStyle = '#000000';
+        backCtx.font = 'bold 52px Arial, sans-serif';
+        backCtx.fillText('ALDI BENEDITC PURBA', 450, 650);
+
+        backCtx.fillStyle = '#8682f9';
+        backCtx.font = 'bold 34px Arial, sans-serif';
+        backCtx.fillText('CREATIVE PORTFOLIO PASS', 450, 715);
+
+        backCtx.fillStyle = '#555568';
+        backCtx.font = '500 26px Arial, sans-serif';
+        backCtx.fillText('Character Designer • Illustrator • Web Developer', 450, 780);
+      }
+
+      const backTexture = new THREE.CanvasTexture(backCanvas);
+      backTexture.colorSpace = THREE.SRGBColorSpace;
+      backTexture.anisotropy = maxAnisotropy;
+
+      const backFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.43, 3.72),
+        new THREE.MeshStandardMaterial({
+          map: backTexture,
+          roughness: 0.45,
+          metalness: 0.02,
+        })
+      );
+      backFace.position.set(0, -4.65, -0.108);
+      backFace.rotation.y = Math.PI;
+      rig.add(backFace);
+
       // Physical card slot and metal clip.
       const slot = new THREE.Mesh(
-        new THREE.TorusGeometry(0.19, 0.045, 12, 36),
+        new THREE.TorusGeometry(0.19, 0.045, 14, 40),
         new THREE.MeshStandardMaterial({ color: 0x8682f9, roughness: 0.4 })
       );
       slot.position.set(0, -2.81, 0.135);
+      slot.castShadow = true;
       rig.add(slot);
 
       const clip = new THREE.Group();
@@ -246,36 +341,43 @@ const IdCard3D = () => {
       const clipTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.12), clipMaterial);
       const clipStem = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.1), clipMaterial);
       clipStem.position.y = -0.17;
-      const clipBottom = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 10, 28), clipMaterial);
+      const clipBottom = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 12, 32), clipMaterial);
       clipBottom.position.y = -0.34;
+      clipTop.castShadow = true;
+      clipStem.castShadow = true;
+      clipBottom.castShadow = true;
       clip.add(clipTop, clipStem, clipBottom);
       clip.position.set(0, -2.44, 0.03);
       rig.add(clip);
 
-      // Tali lanyard diperpanjang ke atas agar menembus batas atas viewport/navbar
+      // Tali lanyard resolusi HD (1.5x)
       const strapCanvas = document.createElement('canvas');
-      strapCanvas.width = 256;
-      strapCanvas.height = 1024;
+      strapCanvas.width = 384;
+      strapCanvas.height = 1536;
       const strapContext = strapCanvas.getContext('2d');
-      const strapGradient = strapContext.createLinearGradient(0, 0, 256, 0);
-      strapGradient.addColorStop(0, '#9f7f27');
-      strapGradient.addColorStop(0.48, '#ffcf55');
-      strapGradient.addColorStop(1, '#c18b18');
-      strapContext.fillStyle = strapGradient;
-      strapContext.fillRect(0, 0, 256, 1024);
-      strapContext.fillStyle = 'rgba(255,255,255,0.82)';
-      strapContext.font = 'bold 25px Arial, sans-serif';
-      strapContext.textAlign = 'center';
-      for (let y = 90; y < 1024; y += 220) {
-        strapContext.save();
-        strapContext.translate(128, y);
-        strapContext.rotate(-Math.PI / 2);
-        strapContext.fillText('ALDI  •  DESIGNER', 0, 0);
-        strapContext.restore();
+      if (strapContext) {
+        strapContext.scale(1.5, 1.5);
+        const strapGradient = strapContext.createLinearGradient(0, 0, 256, 0);
+        strapGradient.addColorStop(0, '#9f7f27');
+        strapGradient.addColorStop(0.48, '#ffcf55');
+        strapGradient.addColorStop(1, '#c18b18');
+        strapContext.fillStyle = strapGradient;
+        strapContext.fillRect(0, 0, 256, 1024);
+        strapContext.fillStyle = 'rgba(255,255,255,0.88)';
+        strapContext.font = 'bold 25px Arial, sans-serif';
+        strapContext.textAlign = 'center';
+        for (let y = 90; y < 1024; y += 220) {
+          strapContext.save();
+          strapContext.translate(128, y);
+          strapContext.rotate(-Math.PI / 2);
+          strapContext.fillText('ALDI  •  DESIGNER', 0, 0);
+          strapContext.restore();
+        }
       }
 
       const strapTexture = new THREE.CanvasTexture(strapCanvas);
       strapTexture.colorSpace = THREE.SRGBColorSpace;
+      strapTexture.anisotropy = maxAnisotropy;
       const strap = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 3.2, 0.055),
         new THREE.MeshStandardMaterial({
@@ -285,6 +387,7 @@ const IdCard3D = () => {
         })
       );
       strap.position.set(0, -0.85, -0.02);
+      strap.castShadow = true;
       rig.add(strap);
 
       // Jahitan pinggir tali mengikuti panjang tali
@@ -305,12 +408,9 @@ const IdCard3D = () => {
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
 
-        // Fit kartu: seluruh badan kartu (sampai bagian bawah) harus selalu terlihat.
-        // Area pandang vertikal dari VIEW_TOP (tali keluar dari atas) sampai VIEW_BOTTOM
-        // (sisa ruang untuk ayunan/tilt kartu).
         const VIEW_TOP = 2.8;
         const VIEW_BOTTOM = -3.35;
-        const CARD_FIT_WIDTH = 3.5; // lebar kartu + margin ayunan
+        const CARD_FIT_WIDTH = 3.5;
         const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
         const distanceByHeight = (VIEW_TOP - VIEW_BOTTOM) / (2 * halfTan);
         const distanceByWidth = CARD_FIT_WIDTH / (2 * halfTan * camera.aspect);
@@ -323,36 +423,131 @@ const IdCard3D = () => {
       resizeObserver.observe(mount);
       resize();
 
-      let pointerX = 0;
-      let pointerY = 0;
-      let targetX = 0;
-      let targetY = 0;
+      // Interaksi Drag Kanan-Kiri & Hover Tilt dengan fisika pegas
+      let isDragging = false;
+      let activePointerId = null;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragStartRotY = 0;
+      let dragStartRotX = 0;
+
+      let rotX = 0;
+      let rotY = 0;
+      let velX = 0;
+      let velY = 0;
+      let swingZ = 0;
+      let swingVelZ = 0;
+
+      let hoverTargetX = 0;
+      let hoverTargetY = 0;
+
+      const onPointerDown = (event) => {
+        isDragging = true;
+        activePointerId = event.pointerId;
+        dragStartX = event.clientX;
+        dragStartY = event.clientY;
+        dragStartRotY = rotY;
+        dragStartRotX = rotX;
+        velX = 0;
+        velY = 0;
+        renderer.domElement.style.cursor = 'grabbing';
+        if (renderer.domElement.setPointerCapture) {
+          try {
+            renderer.domElement.setPointerCapture(event.pointerId);
+          } catch (_) {
+            // Abaikan jika browser tidak mendukung pointer capture
+          }
+        }
+      };
 
       const onPointerMove = (event) => {
+        if (isDragging) {
+          const dx = event.clientX - dragStartX;
+          const dy = event.clientY - dragStartY;
+          const nextRotY = dragStartRotY + dx * 0.014;
+          const nextRotX = THREE.MathUtils.clamp(dragStartRotX + dy * 0.005, -0.32, 0.32);
+
+          // Beri efek ayunan pendulum saat kartu digeser ke kanan/kiri
+          swingVelZ += (nextRotY - rotY) * 0.35;
+          velY = (nextRotY - rotY) * 18;
+          velX = (nextRotX - rotX) * 18;
+
+          rotY = nextRotY;
+          rotX = nextRotX;
+          return;
+        }
+
         const bounds = renderer.domElement.getBoundingClientRect();
-        pointerX = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
-        pointerY = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
-        targetY = pointerX * 0.2;
-        targetX = pointerY * 0.11;
+        const pointerX = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+        const pointerY = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
+        hoverTargetY = pointerX * 0.22;
+        hoverTargetX = pointerY * 0.11;
       };
+
+      const endDrag = (event) => {
+        if (!isDragging) return;
+        isDragging = false;
+        renderer.domElement.style.cursor = 'grab';
+        if (
+          activePointerId !== null &&
+          renderer.domElement.releasePointerCapture &&
+          event?.pointerId === activePointerId
+        ) {
+          try {
+            renderer.domElement.releasePointerCapture(activePointerId);
+          } catch (_) {
+            // Abaikan
+          }
+        }
+        activePointerId = null;
+      };
+
       const onPointerLeave = () => {
-        targetX = 0;
-        targetY = 0;
+        if (!isDragging) {
+          hoverTargetX = 0;
+          hoverTargetY = 0;
+        }
       };
+
+      renderer.domElement.addEventListener('pointerdown', onPointerDown);
       renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('pointerup', endDrag);
+      renderer.domElement.addEventListener('pointercancel', endDrag);
       renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
       const clock = new THREE.Clock();
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const animate = () => {
         if (disposed) return;
-        const elapsed = clock.getElapsedTime();
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+
+        if (!isDragging) {
+          // Kembalikan kartu secara halus ke posisi depan dengan efek pegas
+          const stiffness = 18;
+          const damping = 6.2;
+
+          const forceY = (hoverTargetY - rotY) * stiffness;
+          velY = (velY + forceY * dt) * Math.exp(-damping * dt);
+          rotY += velY * dt;
+
+          const forceX = (hoverTargetX - rotX) * stiffness;
+          velX = (velX + forceX * dt) * Math.exp(-damping * dt);
+          rotX += velX * dt;
+        }
+
         if (!reducedMotion) {
-          rig.rotation.z = Math.sin(elapsed * 1.15) * 0.03;
+          const idleSwing = Math.sin(elapsed * 1.15) * 0.028;
+          const swingForce = (idleSwing - swingZ) * 14;
+          swingVelZ = (swingVelZ + swingForce * dt) * Math.exp(-4.8 * dt);
+          swingZ += swingVelZ * dt;
           rig.position.y = 3.55 + Math.sin(elapsed * 1.5) * 0.03;
         }
-        rig.rotation.x += (targetX - rig.rotation.x) * 0.045;
-        rig.rotation.y += (targetY - rig.rotation.y) * 0.045;
+
+        rig.rotation.x = rotX;
+        rig.rotation.y = rotY;
+        rig.rotation.z = swingZ;
+
         renderer.render(scene, camera);
         animationFrameId = window.requestAnimationFrame(animate);
       };
@@ -362,7 +557,10 @@ const IdCard3D = () => {
         disposed = true;
         window.cancelAnimationFrame(animationFrameId);
         resizeObserver?.disconnect();
+        renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointermove', onPointerMove);
+        renderer.domElement.removeEventListener('pointerup', endDrag);
+        renderer.domElement.removeEventListener('pointercancel', endDrag);
         renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
         scene.traverse((object) => {
           if (object.geometry) object.geometry.dispose();
@@ -413,7 +611,7 @@ const IdCard3D = () => {
           }}
         >
           <img src={`${process.env.PUBLIC_URL || ''}/pfp.jpg`} alt="Aldi Beneditc Purba" />
-          <strong>ALDI BENEDITC PURBA</strong>
+          <strong style={{ color: '#000000' }}>ALDI BENEDITC PURBA</strong>
           <span>Character Designer</span>
         </div>
       )}
