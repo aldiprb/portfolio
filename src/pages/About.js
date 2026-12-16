@@ -272,7 +272,7 @@ const IdCard3D = () => {
         // Fit kartu: seluruh badan kartu (sampai bagian bawah) harus selalu terlihat.
         // Area pandang vertikal dari VIEW_TOP (tali keluar dari atas) sampai VIEW_BOTTOM
         // (sisa ruang untuk ayunan/tilt kartu).
-        const VIEW_TOP = 2.4;
+        const VIEW_TOP = 2.5;
         const VIEW_BOTTOM = -3.35;
         const CARD_FIT_WIDTH = 3.5; // lebar kartu + margin ayunan
         const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
